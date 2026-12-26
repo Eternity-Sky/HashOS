@@ -1,0 +1,119 @@
+# HashWM 与 HashShell 架构 v1.0
+
+## 1. 设计目标
+
+- HashWM：轻量、自主、稳定的 Wayland compositor，基于 Smithay（Rust）。
+- HashShell：自主桌面壳层，作为 compositor 的 layer-shell 客户端提供全部系统交互。
+- 二者严格分层：compositor 管"窗口如何显示"，shell 管"用户如何交互"。
+
+## 2. HashWM（Compositor）
+
+### 职责
+
+- DRM/KMS 直接输出，GBM 渲染，支持多 GPU（简单场景：单 GPU + 多输出）。
+- seat/输入：libinput 事件 → 焦点、键盘映射（xkbcommon）、指针约束。
+- 窗口管理：XDG toplevel 的摆放、聚焦、移动/缩放/最大化、工作区。
+- 协议支持：xdg-shell、xdg-decoration、viewport、fractional-scale（尽力）、pointer-constraints、tablet、输出配置。
+- XWayland：可选启动，X11 客户端通过 xwayland 桥接。
+- 会话集成：logind session、DRM 设备 fd 取回、VT 切换。
+- 动画/特效：Phase 3 仅基础淡入淡出；模糊/特效后置且必须有软件渲染回退。
+
+### 明确不做（v1.0）
+
+- 不做插件系统、不做脚本扩展（避免 GNOME 式臃肿）。
+- 不做 tiling WM（可后续评估；v1.0 浮动+工作区）。
+- 不做 HDR/色彩管理高级特性。
+
+### 内部结构（Rust）
+
+```
+hash-wm/
+├── src/
+│   ├── main.rs            # 入口：DRM/GBM/logind 初始化
+│   ├── state.rs           # HashState（smithay delegate 汇总）
+│   ├── backend/           # drm / winit(开发调试用) / headless(测试)
+│   ├── input/             # seat、键盘、指针、tablet
+│   ├── output/            # 输出管理、mode、scale
+│   ├── space.rs           # 窗口布局与工作区
+│   ├── xwayland.rs        # XWayland 管理（可选）
+│   └── ipc.rs             # 与 HashShell 的状态同步通道
+```
+
+### 后端策略
+
+- 生产：DRM/GBM 后端。
+- 开发/测试：`winit` 后端（Linux 上开窗口调试）+ `headless` 后端（CI 无显示测试用）。
+- 这保证 CI 可在 QEMU/无 GPU 环境跑单元与集成测试。
+
+## 3. HashShell（桌面壳）
+
+### 职责
+
+- **面板**：顶部/底部可配置，时钟、托盘、网络/音量/电池状态、应用启动器入口。
+- **通知中心**：接收 org.freedesktop.Notifications，历史列表、Do Not Disturb。
+- **概览/工作区切换**：窗口缩略图、工作区切换动画。
+- **应用菜单**：.desktop 文件解析（freedesktop menu spec 子集）、中文搜索。
+- **锁屏/登录界面协同**：锁屏界面（HashLogin 或 greetd+HashShell greeter 二选一，Phase 3 定）。
+- **OSD**：音量/亮度调节反馈。
+- **系统交互**：关机/重启/注销（logind D-Bus）、锁屏快捷键。
+
+### 与 compositor 的通信
+
+- 走标准 Wayland layer-shell 协议渲染面板/锁屏/通知（compositor 无需专有接口）。
+- 状态信息（工作区、窗口列表、焦点）通过 **ext-foreign-toplevel-list**（或 IPC 备选）获取；备选自研 D-Bus 服务 `org.hashos.WM`（若协议覆盖不足再启用，需评审）。
+- 输入法：通过 input-method 协议对接 fcitx5（标准协议，不自研 IM 桥）。
+
+### 内部结构（Rust）
+
+```
+hash-shell/
+├── src/
+│   ├── main.rs
+│   ├── panel/         # 面板 UI 与状态
+│   ├── overview/      # 概览/工作区 UI
+│   ├── notifications/# 通知服务与 UI
+│   ├── launcher/      # 应用菜单
+│   ├── osd/           # 音量/亮度 OSD
+│   ├── lockscreen/    # 锁屏
+│   ├── theme/         # HashTheme 客户端绑定
+│   └── services/      # NM/PipeWire/logind D-Bus 客户端
+```
+
+### UI 技术选型（Phase 3 原型评估后定稿）
+
+- 候选：iced（Rust 原生、渲染简单）/ slint（声明式、性能好）/ 自研 Wayland layer-shell + 2D 绘制。
+- 评估维度：Wayland layer-shell 支持、动画能力、包体积、中文文本整形（cosmic-text/harfbuzz）、主题热切换。
+- HashTheme 是硬约束：无论选哪个 UI 框架，颜色/字体/圆角必须来自 HashTheme 令牌。
+
+## 4. HashDesktop
+
+- 桌面层（background layer）的图标与小组件容器，同为 layer-shell 客户端。
+- 图标按 .desktop 文件 + 用户配置；支持拖拽排序、右键菜单、双击启动。
+- 小组件：时钟/天气/系统监视（Phase 4+，v1.0 仅图标+壁纸）。
+
+## 5. HashTheme（设计系统）
+
+- 令牌格式：TOML/JSON 数据文件（颜色、字体族/字号、间距、圆角、动画时长、图标主题名）。
+- 运行时：Rust 库，提供 `Theme` 对象 + 变更事件；应用启动与运行中均可热切换（暗/亮、主题包）。
+- 主题包格式：目录含 `theme.toml` + 可选资源（壁纸、图标覆盖）。
+- 内置主题：Hash Dark（默认）、Hash Light；用户主题放 `~/.local/share/hashos/themes/` 与 `/usr/share/hashos/themes/`。
+
+## 6. 会话启动序列
+
+```
+greetd / HashLogin
+  └── systemd --user 会话
+        └── hash-session.target
+              ├── hash-wm.service        # compositor（DRM/GBM）
+              ├── hash-shell.service     # shell（layer-shell 客户端）
+              ├── hash-desktop.service   # 桌面层
+              ├── pipewire / wireplumber # 音频（systemd 已激活）
+              ├── NetworkManager         # 已激活
+              └── xwayland（由 hash-wm 按需拉起）
+```
+
+## 7. 测试策略
+
+- hash-wm：headless 后端 + smithay 测试工具，CI 跑协议级单元测试。
+- hash-shell：winit/嵌套 Wayland 或 headless 渲染截图测试（像素基线）。
+- QEMU e2e：ISO 启动 → 自动登录 → 验证 shell 进程存活、可启动 HashTerminal、截屏。
