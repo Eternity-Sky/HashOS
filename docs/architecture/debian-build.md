@@ -2,6 +2,13 @@
 
 约束：**所有构建在 GitHub Actions 中执行**，不在本地构建 ISO / chroot / QEMU 镜像。
 
+## 0. Debian 基线（负责人批准，2026-12-26）
+
+- 基线发行版：**Debian 13 (trixie)**，构建时记录具体 point release 与软件包版本。
+- 不直接依赖不受控制的 `latest`；仓库配置使用 stable/trixie 并在 manifest 中记录实际解析版本。
+- 升级 Debian Stable 基线必须单独评估并记录，不自动跟随。
+- Phase 1 不建自有服务器；APT 仓库仅生成元数据与构建产物作为 Actions artifact 保存。
+
 ## 1. 构建路线选型
 
 | 方案 | 说明 | 选型 |
