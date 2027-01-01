@@ -25,6 +25,7 @@
 | [docs/architecture/technical-selection.md](docs/architecture/technical-selection.md) | 完整技术选型清单（含待验证 UI 框架） |
 | [docs/architecture/module-dependencies.md](docs/architecture/module-dependencies.md) | 模块依赖关系 |
 | [docs/architecture/directory-design.md](docs/architecture/directory-design.md) | 项目目录设计 |
+| [docs/architecture/repository-structure.md](docs/architecture/repository-structure.md) | 仓库结构审查与模块边界（T1.1） |
 | [docs/architecture/debian-build.md](docs/architecture/debian-build.md) | Debian 基础构建方案（GitHub Actions） |
 | [docs/architecture/hashwm-hashshell.md](docs/architecture/hashwm-hashshell.md) | HashWM 与 HashShell 架构 |
 | [docs/architecture/localization.md](docs/architecture/localization.md) | 中文化方案 |
