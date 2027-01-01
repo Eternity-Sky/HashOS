@@ -55,11 +55,12 @@ wait_proc() {
 
 wait_network() {
     local i state
-    for i in $(seq 1 120); do
+    for i in $(seq 1 60); do
         state=$(nmcli -t -f STATE general 2>/dev/null | head -1 || true)
         case "$state" in
             connected*)
-                ip -4 -br addr show scope global 2>/dev/null | grep -q 'inet ' && return 0
+                # Note: ip -br omits the "inet" keyword; use -o here.
+                ip -4 -o addr show scope global 2>/dev/null | grep -q 'inet ' && return 0
                 ;;
         esac
         sleep 1
