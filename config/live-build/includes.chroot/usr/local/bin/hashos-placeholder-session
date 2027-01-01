@@ -1,0 +1,13 @@
+#!/bin/sh
+# HashOS T1.3 placeholder session launcher.
+# Starts cage (wlroots Wayland kiosk compositor) with a foot terminal.
+# NOT HashWM: HashWM is not implemented yet.
+set -eu
+
+export WLR_RENDERER="${WLR_RENDERER:-pixman}"
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=hashos-placeholder
+export XDG_SESSION_DESKTOP=hashos-placeholder
+export LANG="${LANG:-zh_CN.UTF-8}"
+
+exec /usr/bin/cage -- /usr/bin/foot -- /usr/local/bin/hashos-placeholder-ui

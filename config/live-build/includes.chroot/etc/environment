@@ -1,0 +1,8 @@
+LANG=zh_CN.UTF-8
+LC_ALL=
+LANGUAGE=zh_CN:zh
+GTK_IM_MODULE=fcitx
+QT_IM_MODULE=fcitx
+XMODIFIERS=@im=fcitx
+# HashOS T1.3 placeholder session; HashWM is not available yet.
+HASHOS_DESKTOP_SESSION=placeholder

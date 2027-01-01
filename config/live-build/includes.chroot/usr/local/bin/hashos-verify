@@ -1,0 +1,113 @@
+#!/bin/bash
+# HashOS T1.3 live boot verification probe.
+# Runs as root from hashos-verify.service after graphical.target.
+# Writes machine-readable results to the serial console and /var/log/hashos/verify.log.
+set -u
+
+LOG_DIR=/var/log/hashos
+mkdir -p "$LOG_DIR"
+LOG="$LOG_DIR/verify.log"
+: > "$LOG"
+
+out() {
+    printf '%s\n' "$*" >> "$LOG"
+    for t in /dev/ttyS0 /dev/console; do
+        if [ -c "$t" ] && [ -w "$t" ]; then
+            printf '%s\n' "$*" >> "$t" 2>/dev/null || true
+        fi
+    done
+}
+
+FAILED=0
+RESULT=""
+
+check() {
+    local name="$1"; shift
+    if "$@" >/dev/null 2>&1; then
+        RESULT="${RESULT}${name}=PASS,"
+        out "CHECK ${name}=PASS"
+    else
+        FAILED=1
+        RESULT="${RESULT}${name}=FAIL,"
+        out "CHECK ${name}=FAIL"
+    fi
+}
+
+wait_active() {
+    local unit="$1" i
+    for i in $(seq 1 45); do
+        systemctl is-active --quiet "$unit" && return 0
+        sleep 2
+    done
+    return 1
+}
+
+wait_proc() {
+    local user="$1" comm="$2" i
+    for i in $(seq 1 45); do
+        pgrep -u "$user" -x "$comm" >/dev/null 2>&1 && return 0
+        sleep 2
+    done
+    return 1
+}
+
+wait_network() {
+    local i state
+    for i in $(seq 1 45); do
+        state=$(nmcli -t -f STATE general 2>/dev/null || true)
+        if [ "$state" = "connected" ]; then
+            ip -4 -br addr show scope global 2>/dev/null | grep -q 'inet ' && return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+out "HASHOS_VERIFY_BEGIN"
+out "HASHOS_UNAME=$(uname -srm)"
+out "HASHOS_OS=$(. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-unknown}")"
+
+check os_trixie sh -c '. /etc/os-release && [ "$ID" = "debian" ] && [ "$VERSION_CODENAME" = "trixie" ]'
+check systemd sh -c '[ "$(ps -p 1 -o comm=)" = "systemd" ]'
+check dbus wait_active dbus
+check networkmanager wait_active NetworkManager
+check greetd wait_active greetd
+check network wait_network
+check placeholder_cage wait_proc hashos cage
+check placeholder_foot wait_proc hashos foot
+check wireplumber wait_proc hashos wireplumber
+check pipewire wait_proc hashos pipewire
+check wayland_socket sh -c 'ls /run/user/*/wayland-* >/dev/null 2>&1'
+check xwayland sh -c '[ -x /usr/bin/Xwayland ]'
+check cjk_font sh -c 'fc-list :lang=zh 2>/dev/null | grep -q .'
+check fcitx5_installed sh -c "dpkg-query -W -f='\${Status}' fcitx5 2>/dev/null | grep -q 'install ok installed'"
+check live_user sh -c 'id hashos >/dev/null 2>&1'
+check live_locale sh -c '[ "${LANG:-}" = "zh_CN.UTF-8" ] || grep -q "zh_CN.UTF-8" /etc/default/locale 2>/dev/null'
+
+out "HASHOS_HOSTNAME=$(hostname 2>/dev/null || echo unknown)"
+out "HASHOS_IP=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | head -1)"
+out "HASHOS_LOCALE=$(grep -m1 '^LANG=' /etc/default/locale 2>/dev/null | cut -d= -f2- || echo unset)"
+out "HASHOS_KERNEL=$(uname -r)"
+out "HASHOS_WAYLAND_DISPLAY=$(ls /run/user/*/wayland-* 2>/dev/null | head -1)"
+out "HASHOS_SESSION=$(loginctl list-sessions --no-legend 2>/dev/null | tr '\n' ';')"
+out "HASHOS_PACKAGE_COUNT=$(dpkg-query -W -f='${Package}\n' 2>/dev/null | wc -l)"
+out "HASHOS_MEM_TOTAL_KB=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
+out "HASHOS_MEM_AVAILABLE_KB=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
+out "HASHOS_UPTIME_SECONDS=$(cut -d' ' -f1 /proc/uptime)"
+out "HASHOS_HTTP_PROXY_FREE=no_proxy"
+
+out "HASHOS_FAILED_UNITS=$(systemctl --failed --no-legend --no-pager 2>/dev/null | tr '\n' ';')"
+
+if [ "$FAILED" -eq 0 ]; then
+    out "HASHOS_VERIFY_RESULT=${RESULT}"
+    out "HASHOS_VERIFY_OK"
+else
+    out "HASHOS_VERIFY_RESULT=${RESULT}"
+    out "--- diagnostics: greetd ---"
+    systemctl status greetd --no-pager 2>&1 | tail -20 | while IFS= read -r l; do out "DIAG $l"; done
+    journalctl -b -u greetd -n 30 --no-pager 2>&1 | while IFS= read -r l; do out "DIAG $l"; done
+    out "--- diagnostics: processes ---"
+    ps -eo user,pid,comm,args 2>/dev/null | grep -E 'cage|foot|greeter|wireplumber|pipewire' | grep -v grep | while IFS= read -r l; do out "DIAG $l"; done
+    out "HASHOS_VERIFY_FAIL"
+fi
+exit 0

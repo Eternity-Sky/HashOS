@@ -1,0 +1,13 @@
+[Unit]
+Description=HashOS live boot verification probe
+After=greetd.service NetworkManager.service live-config.service dbus.service
+Wants=greetd.service NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hashos-verify
+RemainAfterExit=yes
+TimeoutStartSec=240
+
+[Install]
+WantedBy=multi-user.target
