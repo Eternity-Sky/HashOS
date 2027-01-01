@@ -92,6 +92,7 @@ jobs:
         run: bash build/iso/qemu-test.sh iso/hashos-t1.3-amd64.iso build-logs/qemu bios
 
       - name: QEMU UEFI boot test
+        if: always()
         run: bash build/iso/qemu-test.sh iso/hashos-t1.3-amd64.iso build-logs/qemu uefi
 
       - name: Merge boot metrics

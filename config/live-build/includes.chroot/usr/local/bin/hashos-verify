@@ -55,7 +55,7 @@ wait_proc() {
 
 wait_network() {
     local i state
-    for i in $(seq 1 60); do
+    for i in $(seq 1 120); do
         state=$(nmcli -t -f STATE general 2>/dev/null | head -1 || true)
         case "$state" in
             connected*)
