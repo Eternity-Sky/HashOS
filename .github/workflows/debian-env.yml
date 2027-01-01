@@ -1,0 +1,48 @@
+name: debian13-env
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  debian13-env:
+    name: Debian 13 base environment build
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Debian 13 verification script
+        run: bash build/debian/verify-env.sh build-logs
+
+      - name: Publish summary
+        if: always()
+        run: |
+          {
+            echo "## Debian 13 environment verification"
+            echo '```'
+            cat build-logs/system-deps.log 2>/dev/null || true
+            echo '```'
+            grep -E "test result|hash-theme compiled|verify-env" build-logs/debian-env.log 2>/dev/null | tail -20 || true
+            echo "Package manifest lines: $(wc -l < build-logs/packages.tsv 2>/dev/null || echo 0)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Archive logs and dependency manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debian13-env-${{ github.sha }}
+          path: build-logs/
+          retention-days: 14
+
+      - name: Archive compiled hash-theme/hash-core artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debian13-rust-artifacts-${{ github.sha }}
+          path: |
+            rust/target/debug/examples/baseline
+            build-logs/cargo-test.log
+          retention-days: 14

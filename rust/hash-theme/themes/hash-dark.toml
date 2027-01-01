@@ -1,0 +1,32 @@
+# HashOS built-in theme: Hash Dark (default).
+name = "hash-dark"
+dark = true
+
+[palette]
+background = { r = 20, g = 22, b = 26 }
+surface = { r = 30, g = 33, b = 40 }
+surface_alt = { r = 38, g = 42, b = 51 }
+text_primary = { r = 236, g = 237, b = 240 }
+text_secondary = { r = 154, g = 160, b = 174 }
+accent = { r = 91, g = 140, b = 255 }
+accent_foreground = { r = 255, g = 255, b = 255 }
+border = { r = 51, g = 55, b = 66 }
+error = { r = 229, g = 72, b = 77 }
+
+[spacing]
+xs = 4
+sm = 8
+md = 12
+lg = 16
+xl = 24
+
+[radii]
+sm = 4
+md = 8
+lg = 12
+full = 9999
+
+[motion]
+fast_ms = 100
+normal_ms = 200
+slow_ms = 350

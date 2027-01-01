@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["hash-theme"]
+members = ["hash-core", "hash-theme"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,3 +9,13 @@ license = "GPL-3.0-or-later"
 repository = "https://github.com/Eternity-Sky/HashOS"
 
 [workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0"
+toml = "0.8"
+log = "0.4"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
