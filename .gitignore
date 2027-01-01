@@ -4,3 +4,5 @@ Cargo.lock.bak
 *.img
 *.deb
 artifact-*/
+build-logs/
+__pycache__/

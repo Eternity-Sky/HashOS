@@ -1,0 +1,10 @@
+[package]
+name = "proto-slint"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "HashOS UI prototype: Slint with HashTheme tokens"
+
+[dependencies]
+hash-theme.workspace = true
+slint = "1"
