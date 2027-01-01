@@ -1,0 +1,24 @@
+#!/bin/sh
+# Displays the HashOS T1.3 placeholder session banner and stays open.
+# This is NOT HashWM.
+printf '\033[2J\033[H'
+echo "=============================================================="
+echo "  HashOS T1.3 Live (Debian 13 trixie)"
+echo "  Placeholder Wayland session: cage + foot"
+echo "  占位桌面会话 — 非 HashWM；HashWM 尚未提供"
+echo "=============================================================="
+echo
+echo "Host:    $(hostname)"
+echo "User:    $(id -un)"
+echo "Kernel:  $(uname -r)"
+echo "OS:      $(. /etc/os-release && echo "$PRETTY_NAME")"
+echo "Locale:  ${LANG:-unset}"
+echo "Display: ${WAYLAND_DISPLAY:-unset} (Wayland, cage/wlroots)"
+echo
+echo "验证 / Verification:"
+echo "  systemd, D-Bus, NetworkManager, greetd, PipeWire, Xwayland"
+echo "  fonts-noto-cjk, fcitx5 installed"
+echo
+echo "This placeholder exists only for T1.3 boot validation."
+echo "It will be replaced by HashWM + HashShell in later phases."
+sleep infinity

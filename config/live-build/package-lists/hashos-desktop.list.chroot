@@ -1,0 +1,63 @@
+# HashOS T1.3 live image package list.
+# Explicit list because --apt-recommends false is used.
+live-boot
+live-config
+live-config-systemd
+user-setup
+systemd-sysv
+dbus
+dbus-user-session
+libpam-systemd
+network-manager
+iproute2
+iputils-ping
+sudo
+ca-certificates
+locales
+tzdata
+console-setup
+keyboard-configuration
+
+# Kernel (live-build linux flavour)
+linux-image-amd64
+
+# Wayland runtime + graphics stack
+xwayland
+libgl1-mesa-dri
+libgl1
+libegl1
+libgles2
+libgbm1
+libwayland-client0
+libwayland-server0
+libwayland-egl1
+libxkbcommon0
+libinput10
+libdrm2
+libseat1
+libudev1
+
+# Wayland compositor / placeholder session (NOT HashWM)
+greetd
+cage
+foot
+
+# Audio / session services
+pipewire
+pipewire-pulse
+wireplumber
+
+# Fonts and input method basics
+fonts-noto-cjk
+fonts-dejavu-core
+fontconfig
+fcitx5
+fcitx5-chinese-addons
+fcitx5-frontend-gtk3
+
+# Basic tools for live diagnostics
+procps
+util-linux
+kmod
+pciutils
+usbutils

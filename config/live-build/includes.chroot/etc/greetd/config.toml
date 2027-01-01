@@ -1,0 +1,14 @@
+# HashOS T1.3 greetd configuration.
+# Launches the explicitly marked placeholder Wayland session (cage + foot).
+# HashWM is not implemented yet and is NOT started here.
+
+[terminal]
+vt = 1
+
+[initial_session]
+command = "/usr/local/bin/hashos-placeholder-session"
+user = "hashos"
+
+[default_session]
+command = "/usr/local/bin/hashos-placeholder-session"
+user = "hashos"

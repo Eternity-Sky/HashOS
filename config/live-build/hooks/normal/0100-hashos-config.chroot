@@ -1,0 +1,40 @@
+#!/bin/sh
+# HashOS T1.3 chroot configuration hook.
+set -e
+
+echo "[hashos-hook] configuring locale, timezone, services"
+
+# Locale: generate zh_CN.UTF-8 (en_US.UTF-8 fallback) and set defaults.
+if [ -f /etc/locale.gen ]; then
+    sed -i 's/^# *zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/' /etc/locale.gen
+    sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+fi
+locale-gen zh_CN.UTF-8 en_US.UTF-8 || true
+update-locale LANG=zh_CN.UTF-8 || true
+
+# Timezone
+ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
+echo "Asia/Shanghai" > /etc/timezone
+
+# Hostname
+echo "hashos" > /etc/hostname
+
+# Permissions for helper scripts
+chmod 0755 /usr/local/bin/hashos-placeholder-session \
+           /usr/local/bin/hashos-placeholder-ui \
+           /usr/local/bin/hashos-verify || true
+chmod 0644 /etc/hashos-release || true
+
+# Boot target: graphical session via greetd (placeholder).
+systemctl set-default graphical.target || true
+systemctl enable greetd.service || true
+systemctl enable NetworkManager.service || true
+systemctl enable hashos-verify.service || true
+systemctl disable getty@tty1.service 2>/dev/null || true
+
+# PipeWire / WirePlumber for every user session.
+systemctl --global enable wireplumber.service 2>/dev/null || true
+systemctl --global enable pipewire.service pipewire.socket 2>/dev/null || true
+systemctl --global enable pipewire-pulse.service pipewire-pulse.socket 2>/dev/null || true
+
+echo "[hashos-hook] done"
