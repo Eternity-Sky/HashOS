@@ -53,7 +53,7 @@ hash-wm/
 - **通知中心**：接收 org.freedesktop.Notifications，历史列表、Do Not Disturb。
 - **概览/工作区切换**：窗口缩略图、工作区切换动画。
 - **应用菜单**：.desktop 文件解析（freedesktop menu spec 子集）、中文搜索。
-- **锁屏/登录界面协同**：锁屏界面（HashLogin 或 greetd+HashShell greeter 二选一，Phase 3 定）。
+- **锁屏/登录界面协同**：HashLogin 是 greetd 的图形 greeter；锁屏复用 HashLogin 界面代码，由会话内锁屏服务触发（职责边界见 ARCHITECTURE.md §12）。
 - **OSD**：音量/亮度调节反馈。
 - **系统交互**：关机/重启/注销（logind D-Bus）、锁屏快捷键。
 
@@ -97,20 +97,24 @@ hash-shell/
 - 运行时：Rust 库，提供 `Theme` 对象 + 变更事件；应用启动与运行中均可热切换（暗/亮、主题包）。
 - 主题包格式：目录含 `theme.toml` + 可选资源（壁纸、图标覆盖）。
 - 内置主题：Hash Dark（默认）、Hash Light；用户主题放 `~/.local/share/hashos/themes/` 与 `/usr/share/hashos/themes/`。
+- 模式令牌：`motion.enabled`、`elevation.level`、`surface.opacity` 等用于标准模式/轻量模式切换；两种模式共享同一令牌结构，只改变取值（见 ARCHITECTURE.md §11）。
 
 ## 6. 会话启动序列
 
 ```
-greetd / HashLogin
-  └── systemd --user 会话
-        └── hash-session.target
-              ├── hash-wm.service        # compositor（DRM/GBM）
-              ├── hash-shell.service     # shell（layer-shell 客户端）
-              ├── hash-desktop.service   # 桌面层
-              ├── pipewire / wireplumber # 音频（systemd 已激活）
-              ├── NetworkManager         # 已激活
-              └── xwayland（由 hash-wm 按需拉起）
+greetd（会话管理，调用 PAM）
+  └── HashLogin（greeter：登录界面，经 greetd IPC 提交凭据）
+        └── 认证成功 → systemd --user 会话
+              └── hash-session.target
+                    ├── hash-wm.service        # compositor（DRM/GBM）
+                    ├── hash-shell.service     # shell（layer-shell 客户端）
+                    ├── hash-desktop.service   # 桌面层
+                    ├── pipewire / wireplumber # 音频（systemd 已激活）
+                    ├── NetworkManager         # 已激活
+                    └── xwayland（由 hash-wm 按需拉起）
 ```
+
+- greetd 负责会话管理，HashLogin 只负责图形界面，PAM 负责凭据校验；边界见 ARCHITECTURE.md §12。
 
 ## 7. 测试策略
 

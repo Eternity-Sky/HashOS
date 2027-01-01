@@ -38,7 +38,7 @@
 | REQ-LITE-003 | 优化窗口合成、动画与重绘 | P1 | Phase 3+ | 合成器无持续空转重绘；帧率与延迟有实测 | 已确认 |
 | REQ-LITE-004 | 优化启动速度 | P1 | Phase 5-6 | systemd-analyze + ready marker 实测 | 已确认 |
 | REQ-LITE-005 | 支持关闭动画与视觉特效 | P0 | Phase 3 | 设置项生效，动画全部可关闭 | 已确认 |
-| REQ-LITE-006 | 提供两种运行策略：标准模式（完整视觉）与轻量模式（减少动画、阴影、非必要效果） | P0 | Phase 3 | 设置中可手动切换，两种模式均有实测对比 | 已确认（**现有架构文档未覆盖，需补充设计**） |
+| REQ-LITE-006 | 提供两种运行策略：标准模式（完整视觉）与轻量模式（减少动画、阴影、非必要效果） | P0 | Phase 3 | 设置中可手动切换，两种模式均有实测对比 | 已确认（已在 ARCHITECTURE.md §11 补充） |
 | REQ-LITE-007 | 硬件检测可推荐模式，但用户可手动切换 | P1 | Phase 3 | 首启/设置中给出推荐，不强制 | 已确认 |
 | REQ-LITE-008 | 桌面空闲内存目标 ≤ 1GB（待实测） | P1 | Phase 6 | 物理机 + QEMU 实测报告 | 已确认（目标，非承诺） |
 | REQ-LITE-009 | SSD 参考环境冷启动到可用桌面目标 ≤ 25 秒（待实测） | P1 | Phase 6 | 基准测试报告 | 已确认（目标，非承诺） |
@@ -107,7 +107,7 @@
 | REQ-BUILD-005 | 自主 HashInstaller 安装到磁盘 | P0 | Phase 5 | 安装后可重启进入系统 | 已确认 |
 | REQ-BUILD-006 | 默认 ext4，可选 Btrfs | P0 | Phase 5 | 两种文件系统安装均实测 | 已确认 |
 | REQ-BUILD-007 | 不要求购买服务器；构建产物可通过 GitHub Actions Artifacts 保存 | P0 | 全程 | 无自购服务器依赖 | 已确认 |
-| REQ-BUILD-008 | GPG 私钥不得进入普通 CI | P0 | Phase 1-6 | CI 配置检查；签名方案需另定 | 已确认（**与 phase1-plan.md 现有“私钥存 GitHub Secrets”冲突，需修订**） |
+| REQ-BUILD-008 | GPG 私钥不得进入普通 CI | P0 | Phase 1-6 | CI 配置检查 | 已确认（phase1-plan.md 与 debian-build.md 已修订：发布在隔离签名环境签名） |
 
 ## 9. 工程纪律（REQ-ENG）
 
@@ -124,13 +124,13 @@
 
 ## 需求差距与冲突清单（T0.3 审计产出）
 
-| 编号 | 问题 | 影响需求 | 处理建议 |
+| 编号 | 问题 | 影响需求 | 处理结果（2027-01-01，reboot/v1.0） |
 |---|---|---|---|
-| GAP-1 | 现有架构文档没有“标准模式 / 轻量模式”与硬件推荐设计 | REQ-LITE-006/007 | T0.4 修订架构文档新增模式设计，并在 HashTheme 增加模式令牌 |
-| GAP-2 | phase1-plan.md 风险表写“GPG 私钥存 GitHub Secrets”，与“私钥不得进入普通 CI”冲突 | REQ-BUILD-008 | 改为：普通 CI 不签名/不接触私钥；签名仅限受保护环境或发布时人工本地签名 |
-| GAP-3 | README 仍写“Phase 0 等待批准”，与仓库实际已执行 T1.1 不符 | 文档一致性 | T0.4 文档修订时更新状态 |
-| GAP-4 | 仓库无 LICENSE 文件，但 Cargo 声明 GPL-3.0-or-later | 合规 | 需负责人确认许可证并补 LICENSE |
-| GAP-5 | rust-toolchain.toml 使用浮动 `stable`，可复现性不足 | 构建复现 | 负责人决定是否锁定具体版本 |
-| GAP-6 | HashLogin 与 greetd 的关系未定 | REQ-APP-005 | Phase 3 原型评估 |
-| GAP-7 | main 分支无保护，CI 结果可被绕过 | 工程纪律 | 建议启用分支保护（需批准） |
-| GAP-8 | HashShell/HashFiles 的 UI 框架（iced/slint/自研）未定 | 技术选型 | Phase 3 原型对比后定稿 |
+| GAP-1 | 现有架构文档没有“标准模式 / 轻量模式”与硬件推荐设计 | REQ-LITE-006/007 | 已解决：ARCHITECTURE.md §11 新增两种运行模式与共同约束；hashwm-hashshell.md 增加 HashTheme 模式令牌 |
+| GAP-2 | phase1-plan.md 风险表写“GPG 私钥存 GitHub Secrets”，与“私钥不得进入普通 CI”冲突 | REQ-BUILD-008 | 已解决：phase1-plan.md 与 debian-build.md 修订为普通 CI 不接触私钥，正式发布在隔离签名环境签名 |
+| GAP-3 | README 仍写“Phase 0 等待批准”，与仓库实际已执行 T1.1 不符 | 文档一致性 | 已解决：README 更新为当前真实阶段与文档索引 |
+| GAP-4 | 仓库无 LICENSE 文件，但 Cargo 声明 GPL-3.0-or-later | 合规 | 已解决：新增 GPL-3.0-or-later LICENSE，与 Cargo 声明核对一致 |
+| GAP-5 | rust-toolchain.toml 使用浮动 `stable`，可复现性不足 | 构建复现 | 已解决：rust-toolchain.toml 与 ci.yml 固定为 1.101.0 |
+| GAP-6 | HashLogin 与 greetd 的关系未定 | REQ-APP-005 | 已解决：ARCHITECTURE.md §12 明确 HashLogin 为 greetd 图形 greeter，greetd 管会话，PAM 管认证 |
+| GAP-7 | main 分支无保护，CI 结果可被绕过 | 工程纪律 | 已解决：development.md 写入分支规则；PR 流程与 CI 验证后配置分支保护（结果见 T0 验收修订报告） |
+| GAP-8 | HashShell/HashFiles 的 UI 框架（iced/slint/自研）未定 | 技术选型 | 已解决：technical-selection.md 将 iced、Slint、egui、自研列为待验证项，不提前选定 |

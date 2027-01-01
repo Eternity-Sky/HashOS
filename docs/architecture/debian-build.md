@@ -39,7 +39,7 @@ Phase 1 决策点：live-build 为主；若 live-build 对自定义包源/启动
 ## 3. 自有 APT 仓库
 
 - 仓库布局：`dists/stable/main/binary-amd64/Packages.gz` + `Release` + `InRelease`（GPG 签名）。
-- 签名密钥：CI secret 中的 GPG 私钥；公钥随 ISO 内置 `/etc/apt/trusted.gpg.d/hashos.asc`。
+- 签名策略（负责人批准）：普通 CI 不接触长期 GPG 签名私钥，也不把私钥存入 GitHub Secrets 供普通构建使用。开发阶段 CI 只产出未签名的仓库结构；正式发布时在隔离签名环境（独立设备或受保护环境）离线签名 `Release`/`InRelease`，公钥入库 `config/apt/` 并随 ISO 内置 `/etc/apt/trusted.gpg.d/hashos.asc`。
 - `sources.list` 模板在 `config/apt/`，HashWelcome 首启可切换镜像。
 - HashOS 应用更新走此仓库；不建自有包格式。
 

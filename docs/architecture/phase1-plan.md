@@ -19,7 +19,7 @@
 ### T1.3 DEB 打包流水线
 
 - 选定打包方式：`dh-cargo`（debian/ 标准）或 `cargo-deb`；推荐 dh-cargo 以兼容 Debian 工具链。
-- `packages.yml`：构建 workspace → 每 crate 生成 `.deb` → `dpkg-deb`/`apt-ftparchive` 生成 `dists/stable/main/binary-amd64/` 仓库 → GPG 签名 Release/InRelease → artifact。
+- `packages.yml`：构建 workspace → 每 crate 生成 `.deb` → `dpkg-deb`/`apt-ftparchive` 生成 `dists/stable/main/binary-amd64/` 仓库 → artifact。普通 CI 不接触 GPG 私钥；开发阶段产物不签名，正式发布签名在隔离签名环境完成（见 debian-build.md §3）。
 - 验收：artifact 中含 ≥1 个自有包（hash-theme）+ 可 `apt install` 的仓库结构；CI 日志完整。
 
 ### T1.4 Live ISO 构建
@@ -58,7 +58,7 @@ M4 (T1.5)       QEMU 冒烟通过                    ~第3周
 | live-build 包源不稳定 | 锁定 Debian point release；失败重试；备选快照源 |
 | dh-cargo 与 Rust edition 兼容 | T1.2 先做 hello-world DEB 验证 |
 | QEMU 无 KVM（runner） | 用 TCG 模式，接受变慢；仅冒烟不跑性能 |
-| GPG 签名密钥管理 | 私钥存 GitHub Secrets；公钥入库 config/apt |
+| GPG 签名密钥管理 | 普通 CI 不接触长期签名私钥；正式发布签名在隔离签名环境（独立设备/受保护环境）离线完成，公钥入库 config/apt；开发阶段产物不签名 |
 
 ## 4. Phase 1 验收标准（Definition of Done）
 
