@@ -66,7 +66,7 @@ fn invalid_field_type_returns_parse_error() {
 fn unreadable_config_returns_io_error() {
     use std::os::unix::fs::PermissionsExt;
     // Root ignores permission bits; skip the assertion when running as root.
-    if unsafe { libc_geteuid() } == 0 {
+    if libc_geteuid() == 0 {
         return;
     }
     let dir: PathBuf = std::env::temp_dir().join("hash-core-it-perm");
