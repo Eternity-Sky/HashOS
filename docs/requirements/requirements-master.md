@@ -67,12 +67,12 @@
 | REQ-APP-002 | HashSettings 系统设置（Rust，中文界面） | P0 | Phase 4 | 主题/模式/网络/显示/语言等基础设置可用 | 已确认 |
 | REQ-APP-003 | HashStore 软件商店（DEB/Flatpak/AppImage） | P1 | Phase 4 | 可检索并安装上述来源软件 | 已确认 |
 | REQ-APP-004 | HashTerminal 终端（Rust） | P1 | Phase 4 | 可作为默认终端使用，中文显示正常 | 已确认 |
-| REQ-APP-005 | HashLogin 登录管理（Rust）：greetd 的图形 greeter | P0 | Phase 3-4 | 登录/锁屏流程可用；架构关系按 ARCHITECTURE.md §12 执行；实际交互、锁屏集成与实现细节经 Phase 3 原型验证 | 已确认（架构关系已确定；实现细节待原型验证） |
+| REQ-APP-005 | HashLogin 登录管理（Rust）：greetd 的图形 greeter，在用户会话之前运行，不是用户会话 HashWM 的客户端 | P0 | Phase 3-4 | 登录/锁屏流程可用；架构关系按 ARCHITECTURE.md §12 执行；登录图形环境方案、实际交互、锁屏集成与实现细节经 Phase 3 原型验证 | 已确认（架构关系已确定；登录图形环境具体方案与实现细节待原型验证） |
 | REQ-APP-006 | HashWelcome 欢迎向导（中文，首启：语言/网络/镜像源/用户） | P1 | Phase 4 | 全新安装首次启动可完成向导 | 已确认 |
 | REQ-APP-007 | HashTheme 主题管理（Rust） | P0 | Phase 3 | 可切换暗/亮与主题包 | 已确认 |
-| REQ-APP-008 | HashUpdate 更新管理（APT 前端） | P1 | Phase 4 | 检查/安装更新可用，不自建包管理器 | 已确认 |
+| REQ-APP-008 | HashUpdate 更新管理：APT 更新前端（检查、信息展示、执行更新与必要权限请求；使用 Debian APT/dpkg，不自建包管理器，不绕过系统包管理机制）；源码 `rust/hash-update/`，打包 `packages/hash-update/` | P1 | Phase 4 | 检查/安装更新可用，经系统包管理机制执行 | 已确认（FIX-T1.1-01 正式纳入架构） |
 | REQ-APP-009 | HashInstaller 安装程序（Live 环境，中文，ext4 默认 / btrfs 可选） | P0 | Phase 5 | 可完成分区、安装、引导配置 | 已确认 |
-| REQ-APP-010 | HashDesktop 桌面图标与小组件层（Phase 0 补充） | P2 | Phase 4+ | 桌面图标可用 | 已归档（Phase 0 文档） |
+| REQ-APP-010 | HashDesktop 桌面图标与小组件层（Phase 0 补充） | P2 | Phase 4+ | 桌面图标可用 | 已确认（FIX-T1.1-01 确认保留为正式规划模块） |
 | REQ-APP-011 | 所有自有应用第一版支持 zh_CN / en 双语，禁止硬编码 UI 文案 | P1 | Phase 3-4 | i18n key 检查通过 | 已归档（localization.md） |
 
 ## 6. 软件兼容性（REQ-COMPAT）
