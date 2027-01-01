@@ -9,6 +9,7 @@
 //! [`load_theme`] / [`load_theme_dir`].
 
 use serde::{Deserialize, Serialize};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Embedded built-in dark theme data.
@@ -35,6 +36,7 @@ pub enum ThemeError {
 
 /// sRGB color channel values, 0-255.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Rgb {
     pub r: u8,
     pub g: u8,
@@ -54,6 +56,7 @@ impl Rgb {
 
 /// Core palette tokens shared by all HashOS UI components.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Palette {
     pub background: Rgb,
     pub surface: Rgb,
@@ -68,6 +71,7 @@ pub struct Palette {
 
 /// Spacing scale in logical pixels, 4pt base grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Spacing {
     pub xs: u32,
     pub sm: u32,
@@ -78,6 +82,7 @@ pub struct Spacing {
 
 /// Corner radius tokens in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Radii {
     pub sm: u32,
     pub md: u32,
@@ -87,6 +92,7 @@ pub struct Radii {
 
 /// Animation durations in milliseconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Motion {
     pub fast_ms: u32,
     pub normal_ms: u32,
@@ -94,7 +100,10 @@ pub struct Motion {
 }
 
 /// A complete HashOS theme.
+///
+/// Unknown fields are rejected so typos in user theme files fail loudly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Theme {
     pub name: String,
     pub dark: bool,
@@ -159,19 +168,41 @@ pub fn load_theme(path: &Path) -> Result<Theme, ThemeError> {
 }
 
 /// Save a theme to a TOML file, creating parent directories.
+///
+/// The data is written to a temporary file and renamed over `path` so an
+/// interrupted write cannot leave a truncated theme file.
 pub fn save_theme(path: &Path, theme: &Theme) -> Result<(), ThemeError> {
     theme.validate()?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(path, theme.to_toml_string()?)?;
+    let text = theme.to_toml_string()?;
+    let mut name = path
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_else(|| "theme.toml".into());
+    name.push(format!(".tmp.{}", std::process::id()));
+    let tmp = path.with_file_name(name);
+    {
+        let mut file = std::fs::File::create(&tmp)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+    }
+    if let Err(err) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        if path.exists() {
+            std::fs::write(path, text)?;
+        } else {
+            return Err(err.into());
+        }
+    }
     Ok(())
 }
 
 /// Load all `*.toml` themes from a directory, sorted by file name.
 ///
-/// Files that fail to parse are reported as errors; callers that want to
-/// skip broken user themes can filter errors themselves.
+/// The whole directory load fails on the first invalid file. Use
+/// [`load_theme`] directly when you want to handle each file separately.
 pub fn load_theme_dir(dir: &Path) -> Result<Vec<Theme>, ThemeError> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)?
         .filter_map(|entry| entry.ok().map(|e| e.path()))
@@ -271,5 +302,73 @@ mod tests {
     #[test]
     fn rgb_to_hex_is_uppercase() {
         assert_eq!(Rgb::new(0x0a, 0xbc, 0xde).to_hex(), "#0ABCDE");
+    }
+
+    #[test]
+    fn rejects_unknown_field() {
+        let text = format!("{}\nunknown_token = 1\n", HASH_DARK_TOML);
+        let err = from_toml_str(&text).unwrap_err();
+        assert!(matches!(err, ThemeError::Parse(_)));
+    }
+
+    #[test]
+    fn rejects_missing_field() {
+        let text = HASH_DARK_TOML.replace("normal_ms = 200", "");
+        let err = from_toml_str(&text).unwrap_err();
+        assert!(matches!(err, ThemeError::Parse(_)));
+    }
+
+    #[test]
+    fn rejects_invalid_utf8_bytes() {
+        let err = from_toml_slice(&[0xff, 0xfe]).unwrap_err();
+        assert!(matches!(err, ThemeError::Invalid(_)));
+    }
+
+    #[test]
+    fn rejects_out_of_order_motion() {
+        let mut t = dark_theme();
+        t.motion.normal_ms = 50;
+        assert!(matches!(t.validate(), Err(ThemeError::Invalid(_))));
+    }
+
+    #[test]
+    fn rejects_empty_name() {
+        let mut t = dark_theme();
+        t.name = "  ".into();
+        assert!(matches!(t.validate(), Err(ThemeError::Invalid(_))));
+    }
+
+    #[test]
+    fn missing_theme_file_is_io_error() {
+        let path = std::env::temp_dir().join("hash-theme-missing-theme.toml");
+        let _ = std::fs::remove_file(&path);
+        let err = load_theme(&path).unwrap_err();
+        assert!(matches!(err, ThemeError::Io(_)));
+    }
+
+    #[test]
+    fn load_save_dir_roundtrip_ignores_non_toml() {
+        let dir = std::env::temp_dir().join(format!("hash-theme-dir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        save_theme(&dir.join("hash-dark.toml"), &dark_theme()).unwrap();
+        save_theme(&dir.join("hash-light.toml"), &light_theme()).unwrap();
+        std::fs::write(dir.join("README.txt"), "not a theme").unwrap();
+        let themes = load_theme_dir(&dir).unwrap();
+        assert_eq!(themes.len(), 2);
+        assert_eq!(themes[0].name, "hash-dark");
+        assert_eq!(themes[1].name, "hash-light");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn broken_file_in_dir_fails_load() {
+        let dir = std::env::temp_dir().join(format!("hash-theme-broken-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("bad.toml"), "name = [broken").unwrap();
+        let err = load_theme_dir(&dir).unwrap_err();
+        assert!(matches!(err, ThemeError::Parse(_)));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

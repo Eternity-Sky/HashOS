@@ -35,6 +35,12 @@ jobs:
         with:
           workspaces: prototypes
 
+      - name: cargo fmt (prototypes)
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy (prototypes)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
       - name: Build and measure prototypes
         run: bash bench.sh "$GITHUB_WORKSPACE/build-logs/prototypes"
 

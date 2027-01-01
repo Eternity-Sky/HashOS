@@ -53,11 +53,13 @@ impl Log for StderrLogger {
 
 /// Initialize the global logger once. Safe to call multiple times.
 ///
-/// If another logger is already installed, this is a no-op.
+/// If another logger is already installed, this is a no-op and does not
+/// change the global max level of that logger.
 pub fn init() {
     let level = level_from_env_value(std::env::var("HASH_LOG").ok().as_deref());
-    let _ = log::set_logger(&StderrLogger);
-    log::set_max_level(level);
+    if log::set_logger(&StderrLogger).is_ok() {
+        log::set_max_level(level);
+    }
 }
 
 #[cfg(test)]
@@ -82,5 +84,10 @@ mod tests {
     #[test]
     fn env_value_overrides_default() {
         assert_eq!(level_from_env_value(Some("trace")), LevelFilter::Trace);
+    }
+
+    #[test]
+    fn empty_value_falls_back_to_info() {
+        assert_eq!(level_from_env_value(Some("")), LevelFilter::Info);
     }
 }

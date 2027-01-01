@@ -8,7 +8,7 @@ CI 全部使用 GitHub Actions，不接触长期 GPG 签名私钥，不提交任
 |---|---|---|---|
 | `.github/workflows/ci.yml` | `ci` | PR / main / 手动 | `fmt / clippy / test`、依赖与许可证检查、性能基线 |
 | `.github/workflows/debian-env.yml` | `debian13-env` | PR / main / 手动 | 在 `debian:trixie` 容器内执行 Debian 13 基础环境验证并归档日志/依赖清单/产物 |
-| `.github/workflows/ui-prototypes.yml` | `ui-prototypes` | PR / main / 手动 | 安装 Linux 图形与字体依赖，编译 iced/Slint/egui 原型并在 xvfb 下测量 |
+| `.github/workflows/ui-prototypes.yml` | `ui-prototypes` | PR / main / 手动 | 安装 Linux 图形与字体依赖，检查原型 fmt/clippy，隔离 target 冷构建 iced/Slint/egui 原型并在 xvfb 下测量 |
 
 `main` 分支保护当前要求的必需检查仍为 `fmt / clippy / test`（PR 必需，审批数 0）。其余工作流同样是合入前的质量门，但分支保护设置未改动。
 
@@ -20,7 +20,7 @@ CI 全部使用 GitHub Actions，不接触长期 GPG 签名私钥，不提交任
    - `cargo test --workspace --lib --bins --locked`（单元测试）
    - `cargo test --workspace --tests --locked`（集成测试）
    - `cargo build --release --workspace --examples --locked`，上传 `examples/baseline` 产物
-2. `license-check`：`python3 scripts/check-licenses.py`，读取 `cargo metadata --locked`，按 `ALLOWED` 许可白名单校验所有第三方 crate；缺失或不在白名单的许可证会导致失败；上传 `license-report.md`。
+2. `license-check`：`python3 scripts/check-licenses.py`，读取 `rust/` 与 `prototypes/` 两个 workspace 的 `cargo metadata --locked`，解析 SPDX 风格 OR/AND/WITH 表达式校验所有第三方 crate；缺失或无可用允许许可会导致失败；原型 workspace 单独限定少量已记录例外（Slint GPL-3.0-only 选项、egui 默认字体 OFL/UFL）；上传 `license-report.md`。
 3. `perf-baseline`：运行 `scripts/bench-baseline.sh build-logs`，在 job summary 输出表格，并上传性能报告与 release 产物归档。
 
 ## 失败定位

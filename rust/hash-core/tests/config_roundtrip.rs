@@ -36,3 +36,56 @@ fn load_missing_file_returns_config_not_found() {
     let err = hash_core::config::load::<UserConfig>(&path).unwrap_err();
     assert!(matches!(err, hash_core::Error::ConfigNotFound(_)));
 }
+
+#[test]
+fn corrupted_config_returns_parse_error_not_panic() {
+    let dir: PathBuf = std::env::temp_dir().join("hash-core-it-corrupt");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("user.toml");
+    std::fs::write(&path, "language = [broken").unwrap();
+    let err = hash_core::config::load::<UserConfig>(&path).unwrap_err();
+    assert!(matches!(err, hash_core::Error::TomlParse(_)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn invalid_field_type_returns_parse_error() {
+    let dir: PathBuf = std::env::temp_dir().join("hash-core-it-wrongtype");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("user.toml");
+    std::fs::write(&path, "language = 1\nmode = 2\nanimate = 3").unwrap();
+    let err = hash_core::config::load::<UserConfig>(&path).unwrap_err();
+    assert!(matches!(err, hash_core::Error::TomlParse(_)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_config_returns_io_error() {
+    use std::os::unix::fs::PermissionsExt;
+    // Root ignores permission bits; skip the assertion when running as root.
+    if unsafe { libc_geteuid() } == 0 {
+        return;
+    }
+    let dir: PathBuf = std::env::temp_dir().join("hash-core-it-perm");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("user.toml");
+    std::fs::write(&path, "language = 'zh'\nmode = 'dark'\nanimate = true").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let result = hash_core::config::load::<UserConfig>(&path);
+    // Restore permissions before asserting so cleanup always works.
+    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    assert!(matches!(result, Err(hash_core::Error::Io(_))));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+fn libc_geteuid() -> u32 {
+    extern "C" {
+        fn geteuid() -> u32;
+    }
+    unsafe { geteuid() }
+}

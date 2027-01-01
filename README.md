@@ -38,6 +38,7 @@
 | [docs/testing.md](docs/testing.md) | 测试说明、性能基线与统一报告格式 |
 | [docs/ci.md](docs/ci.md) | GitHub Actions 工作流、缓存与限制 |
 | [docs/reports/2027-01-01-T1.2.md](docs/reports/2027-01-01-T1.2.md) | T1.2 开发报告（工程基础、UI 原型实测、Debian 13 验证、CI） |
+| [docs/reports/2027-01-01-T1.2-review.md](docs/reports/2027-01-01-T1.2-review.md) | T1.2 最终审查、修复记录与 T1.3 实施计划 |
 | [build/debian/README.md](build/debian/README.md) | Debian 13 基础环境构建验证 |
 | [prototypes/README.md](prototypes/README.md) | UI 原型（iced / Slint / egui）与测量方法 |
 

@@ -41,17 +41,19 @@ fn view(state: &App) -> Element<'_, Message> {
         "spacing.md = {}, radii.md = {}, motion.normal = {} ms",
         state.theme.spacing.md, state.theme.radii.md, state.theme.motion.normal_ms
     ));
-    let card = container(column![title, theme_line, sample, tokens].spacing(state.theme.spacing.md as f32))
-        .padding(state.theme.spacing.lg as f32)
-        .style(move |_theme: &iced::Theme| container::Style {
-            background: Some(color(p.surface).into()),
-            border: Border {
-                color: color(p.border),
-                width: 1.0,
-                radius: (state.theme.radii.md as f32).into(),
-            },
-            ..Default::default()
-        });
+    let card = container(
+        column![title, theme_line, sample, tokens].spacing(state.theme.spacing.md as f32),
+    )
+    .padding(state.theme.spacing.lg as f32)
+    .style(move |_theme: &iced::Theme| container::Style {
+        background: Some(color(p.surface).into()),
+        border: Border {
+            color: color(p.border),
+            width: 1.0,
+            radius: (state.theme.radii.md as f32).into(),
+        },
+        ..Default::default()
+    });
     container(card)
         .width(Length::Fill)
         .height(Length::Fill)

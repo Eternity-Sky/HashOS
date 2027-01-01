@@ -44,7 +44,7 @@ fn install_cjk_font(ctx: &egui::Context) -> bool {
             let mut fonts = egui::FontDefinitions::default();
             fonts
                 .font_data
-                .insert("hash-cjk".into(), egui::FontData::from_owned(bytes).into());
+                .insert("hash-cjk".into(), egui::FontData::from_owned(bytes));
             if let Some(family) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
                 family.insert(0, "hash-cjk".into());
             }
@@ -70,7 +70,8 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.colored_label(
                     color(self.theme.palette.accent_foreground),
-                    egui::RichText::new("强调色按钮 Accent").color(color(self.theme.palette.accent_foreground)),
+                    egui::RichText::new("强调色按钮 Accent")
+                        .color(color(self.theme.palette.accent_foreground)),
                 );
                 if ui.button("按钮 Button").clicked() {
                     log_click();

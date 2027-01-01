@@ -30,7 +30,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: cargo clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: cargo test (unit tests)
         run: cargo test --workspace --lib --bins --locked
@@ -60,7 +60,9 @@ jobs:
       - name: Cache cargo registry
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust
+          workspaces: |
+            rust
+            prototypes
 
       - name: Check dependency licenses
         run: python3 scripts/check-licenses.py --output license-report.md

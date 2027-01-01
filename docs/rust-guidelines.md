@@ -21,12 +21,12 @@
 
 - 使用 `log` 宏（`error!`/`warn!`/`info!`/`debug!`/`trace!`），程序入口调用一次 `hash_core::logging::init()`。
 - 日志级别由环境变量 `HASH_LOG` 控制（`error|warn|info|debug|trace|off`，默认 `info`），未识别值回退 `info`。
-- 当前实现为极简 stderr 输出（`[LEVEL] target: message`），不引入 `env_logger` 等额外依赖。
+- 当前实现为极简 stderr 输出（`[LEVEL] target: message`），不引入 `env_logger` 等额外依赖；若已有其他 logger，`init()` 不修改其全局级别。
 
 ## 配置读取
 
 - 配置使用 TOML，存于 `$XDG_CONFIG_HOME/hashos/`（见 `hash_core::paths`）。
-- 统一通过 `hash_core::config::{load, save, from_str, to_string}` 读写：UTF-8、pretty 输出、保存时自动创建父目录、缺失文件返回 `Error::ConfigNotFound`。
+- 统一通过 `hash_core::config::{load, save, from_str, to_string}` 读写：UTF-8、pretty 输出、保存时自动创建父目录、先写同目录临时文件再重命名（原子替换，避免中断产生截断文件）、缺失文件返回 `Error::ConfigNotFound`。
 - 各应用定义自己的 `serde::Deserialize + Serialize` 配置结构，不共享一个巨大的全局配置结构。
 
 ## 路径处理
@@ -43,7 +43,7 @@
 - `hash-theme` 是主题公共 API、设计令牌与数据模型（不是 Wayland 协议）。
 - 内置主题以 TOML 文件存放在 `rust/hash-theme/themes/`，编译期嵌入（`include_str!`）：`hash-dark`、`hash-light`。
 - 加载入口：`dark_theme()`、`light_theme()`、`builtin_themes()`、`theme_by_name()`、`from_toml_str()`、`load_theme()`、`load_theme_dir()`、`save_theme()`。
-- 令牌校验：`Theme::validate()` 检查主题名非空、间距为 4pt 网格、动效时长 `fast < normal < slow`。
+- 令牌校验：`Theme::validate()` 检查主题名非空、间距为 4pt 网格、动效时长 `fast < normal < slow`；所有主题结构拒绝未知字段（`deny_unknown_fields`），避免拼写错误被静默忽略；`save_theme()` 使用临时文件 + 重命名原子写入。
 - UI 组件只通过该 crate 的公开类型读取令牌，不直接解析主题文件。
 
 ## 模块与接口约定

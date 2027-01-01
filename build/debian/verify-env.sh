@@ -91,7 +91,7 @@ log "cargo build/test in $REPO_ROOT/rust"
     # Debian's cargo ignores rust-toolchain.toml; do not let rustup switch.
     unset RUSTUP_TOOLCHAIN || true
     cargo --version
-    cargo build --workspace --locked 2>&1 | tee "$LOG_DIR/cargo-build.log"
+    cargo build --workspace --examples --locked 2>&1 | tee "$LOG_DIR/cargo-build.log"
     cargo test --workspace --locked 2>&1 | tee "$LOG_DIR/cargo-test.log"
 )
 

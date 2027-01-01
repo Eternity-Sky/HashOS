@@ -4,6 +4,7 @@
 //! `--probe` prints mapped tokens without opening a window.
 
 slint::slint! {
+    #[edition = "1.19"]
     import { VerticalBox, HorizontalBox, Button } from "std-widgets.slint";
 
     export component MainWindow inherits Window {
