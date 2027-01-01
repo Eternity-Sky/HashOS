@@ -41,14 +41,14 @@ bash prototypes/bench.sh build-logs/prototypes
 
 ## 测量结果与结论
 
-CI Linux（ubuntu-latest，rustc 1.101.0，提交 `6b77217`，run `53131494967`）实测：
+CI Linux（ubuntu-latest，rustc 1.101.0，提交 `7668f70`，run `53137146548`；每个 crate 使用全新隔离 target 目录完整冷构建）实测：
 
-| 框架 | 构建 (s) | 二进制 (bytes) | 依赖条目 | --probe 中位数 (ms) | xvfb 冒烟 |
+| 框架 | 冷构建 (s) | 二进制 (bytes) | 依赖条目 | --probe 中位数 (ms) | xvfb 冒烟 |
 |---|---|---|---|---|---|
-| iced | 47.34 | 7,855,536 | 339 | 4 | 窗口存活到 15s 超时 |
-| Slint | 73.44 | 14,038,632 | 459 | 4 | 窗口存活到 15s 超时 |
-| egui | 30.84 | 7,563,184 | 297 | 3 | 窗口存活到 15s 超时 |
+| iced | 160.69 | 7,862,024 | 339 | 4 | 窗口存活到 15s 超时 |
+| Slint | 224.44 | 14,047,336 | 458 | 4 | 窗口存活到 15s 超时 |
+| egui | 123.25 | 7,569,072 | 298 | 3 | 窗口存活到 15s 超时 |
 
-本机 Windows（构建时间含首次依赖编译，仅供对照）：iced 181.4 s / 7,324,160 bytes；Slint 184.8 s / 9,701,376 bytes；egui 71.3 s / 3,896,320 bytes；xvfb 不可用（not_run）。
+说明：依赖条目按宿主机 target `x86_64-unknown-linux-gnu` 统计（`cargo tree --target`，含自身 crate）。T1.2 首版曾使用共享 target 统计构建时间，该数据因缓存共享而失真，已作废并由上表替换。
 
 选型建议与限制见开发报告 `docs/reports/2027-01-01-T1.2.md` §4；CI artifact 为 `ui-prototypes-<sha>`。
