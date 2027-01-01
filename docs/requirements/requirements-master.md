@@ -39,7 +39,7 @@
 | REQ-LITE-004 | 优化启动速度 | P1 | Phase 5-6 | systemd-analyze + ready marker 实测 | 已确认 |
 | REQ-LITE-005 | 支持关闭动画与视觉特效 | P0 | Phase 3 | 设置项生效，动画全部可关闭 | 已确认 |
 | REQ-LITE-006 | 提供两种运行策略：标准模式（完整视觉）与轻量模式（减少动画、阴影、非必要效果） | P0 | Phase 3 | 设置中可手动切换，两种模式均有实测对比 | 已确认（已在 ARCHITECTURE.md §11 补充） |
-| REQ-LITE-007 | 硬件检测可推荐模式，但用户可手动切换 | P1 | Phase 3 | 首启/设置中给出推荐，不强制 | 已确认 |
+| REQ-LITE-007 | 硬件检测可推荐模式，但用户可手动切换 | P1 | Phase 3 | 首启/设置中给出推荐，不强制，用户可手动覆盖；不写死未经实测的阈值；推荐不自动关闭功能 | 已确认（策略见 ARCHITECTURE.md §11） |
 | REQ-LITE-008 | 桌面空闲内存目标 ≤ 1GB（待实测） | P1 | Phase 6 | 物理机 + QEMU 实测报告 | 已确认（目标，非承诺） |
 | REQ-LITE-009 | SSD 参考环境冷启动到可用桌面目标 ≤ 25 秒（待实测） | P1 | Phase 6 | 基准测试报告 | 已确认（目标，非承诺） |
 | REQ-LITE-010 | ISO 体积目标 ≤ 3.5GB（待实测） | P1 | Phase 5-6 | ISO 大小记录 | 已确认（目标，非承诺） |
@@ -67,7 +67,7 @@
 | REQ-APP-002 | HashSettings 系统设置（Rust，中文界面） | P0 | Phase 4 | 主题/模式/网络/显示/语言等基础设置可用 | 已确认 |
 | REQ-APP-003 | HashStore 软件商店（DEB/Flatpak/AppImage） | P1 | Phase 4 | 可检索并安装上述来源软件 | 已确认 |
 | REQ-APP-004 | HashTerminal 终端（Rust） | P1 | Phase 4 | 可作为默认终端使用，中文显示正常 | 已确认 |
-| REQ-APP-005 | HashLogin 登录管理（Rust） | P0 | Phase 3-4 | 登录/锁屏流程可用；与 greetd 的关系待原型评估 | 已确认（实现路径待批准） |
+| REQ-APP-005 | HashLogin 登录管理（Rust）：greetd 的图形 greeter | P0 | Phase 3-4 | 登录/锁屏流程可用；架构关系按 ARCHITECTURE.md §12 执行；实际交互、锁屏集成与实现细节经 Phase 3 原型验证 | 已确认（架构关系已确定；实现细节待原型验证） |
 | REQ-APP-006 | HashWelcome 欢迎向导（中文，首启：语言/网络/镜像源/用户） | P1 | Phase 4 | 全新安装首次启动可完成向导 | 已确认 |
 | REQ-APP-007 | HashTheme 主题管理（Rust） | P0 | Phase 3 | 可切换暗/亮与主题包 | 已确认 |
 | REQ-APP-008 | HashUpdate 更新管理（APT 前端） | P1 | Phase 4 | 检查/安装更新可用，不自建包管理器 | 已确认 |
@@ -126,11 +126,11 @@
 
 | 编号 | 问题 | 影响需求 | 处理结果（2027-01-01，reboot/v1.0） |
 |---|---|---|---|
-| GAP-1 | 现有架构文档没有“标准模式 / 轻量模式”与硬件推荐设计 | REQ-LITE-006/007 | 已解决：ARCHITECTURE.md §11 新增两种运行模式与共同约束；hashwm-hashshell.md 增加 HashTheme 模式令牌 |
+| GAP-1 | 现有架构文档没有“标准模式 / 轻量模式”与硬件推荐设计 | REQ-LITE-006/007 | 已解决：ARCHITECTURE.md §11 新增两种运行模式、共同约束与硬件模式推荐策略（评估内存、GPU/驱动、是否软件渲染；按实际设备推荐；用户可手动覆盖；不写死未经实测的硬件阈值；推荐不自动关闭用户功能）；hashwm-hashshell.md 增加 HashTheme 模式令牌 |
 | GAP-2 | phase1-plan.md 风险表写“GPG 私钥存 GitHub Secrets”，与“私钥不得进入普通 CI”冲突 | REQ-BUILD-008 | 已解决：phase1-plan.md 与 debian-build.md 修订为普通 CI 不接触私钥，正式发布在隔离签名环境签名 |
 | GAP-3 | README 仍写“Phase 0 等待批准”，与仓库实际已执行 T1.1 不符 | 文档一致性 | 已解决：README 更新为当前真实阶段与文档索引 |
 | GAP-4 | 仓库无 LICENSE 文件，但 Cargo 声明 GPL-3.0-or-later | 合规 | 已解决：新增 GPL-3.0-or-later LICENSE，与 Cargo 声明核对一致 |
 | GAP-5 | rust-toolchain.toml 使用浮动 `stable`，可复现性不足 | 构建复现 | 已解决：rust-toolchain.toml 与 ci.yml 固定为 1.101.0 |
 | GAP-6 | HashLogin 与 greetd 的关系未定 | REQ-APP-005 | 已解决：ARCHITECTURE.md §12 明确 HashLogin 为 greetd 图形 greeter，greetd 管会话，PAM 管认证 |
 | GAP-7 | main 分支无保护，CI 结果可被绕过 | 工程纪律 | 已解决：development.md 写入分支规则；PR 流程与 CI 验证后配置分支保护（结果见 T0 验收修订报告） |
-| GAP-8 | HashShell/HashFiles 的 UI 框架（iced/slint/自研）未定 | 技术选型 | 已解决：technical-selection.md 将 iced、Slint、egui、自研列为待验证项，不提前选定 |
+| GAP-8 | HashShell/HashFiles 的 UI 框架（iced/slint/自研）未定 | 技术选型 | 文档整理已完成，技术决策延期至 Phase 3 原型验证。候选包括 iced、Slint、egui 和自研方案；technical-selection.md 已列为待验证项，未选定 |
