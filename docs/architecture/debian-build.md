@@ -78,3 +78,12 @@ Phase 1 决策点：live-build 为主；若 live-build 对自定义包源/启动
 - `.github/workflows/debian-env.yml`：在 `debian:trixie` 容器内运行上述脚本，归档日志、`packages.tsv`、编译/测试日志与 Rust 产物。
 - `build/debian/Dockerfile`：本机可选复现用最小镜像定义。
 - live-build 接入方式：`verify-env.sh` 的包集合与包清单格式可作为后续 live-build `package-lists` 的输入；本轮未生成 ISO，未验证 systemd 服务启动（容器无 PID 1）。真实构建结果以 `debian13-env` 工作流日志为准。
+
+## 10. T1.3 已落地的首个 live ISO 流水线
+
+- 配置：`config/live-build/auto/config`（live-build 20250505+deb13u1，发行版 trixie，amd64，iso-hybrid，syslinux + grub-efi，xz 压缩，卷标 HASHOS），显式包列表 `config/live-build/package-lists/hashos-desktop.list.chroot`，chroot hook `0100-hashos-config.chroot`，以及 `includes.chroot/` 中的 greetd 配置、占位会话（cage + foot）、`hashos-verify` 探针和 systemd 单元。
+- 构建：`build/iso/build-iso.sh` 在特权 `debian:trixie` 容器内执行；注意 live-build 从项目根目录读取 `auto/config`（构建脚本已按此布局安装）。
+- 验证：`build/iso/qemu-test.sh` 以 QEMU TCG（q35，2 GB 内存，2 vCPU）分别 BIOS 与 UEFI（OVMF）启动，等待串口 `HASHOS_VERIFY_OK`，默认 300 秒超时；失败时输出诊断和串口尾部。
+- CI：`.github/workflows/iso.yml`，artifact 为 `hashos-iso-<sha>` 与 `qemu-test-<sha>`。
+- 实测（run `53152517706`，2027-01-01）：ISO 526385152 字节，SHA256 `1fc5e34eeb9a05846b8eb8498bf4ecc25c02f7eb766760a892dd0a5dc0ac7317`，构建 239 秒，398 个包；BIOS 75 秒、UEFI 78 秒完成全部 16 项检查。详见 `docs/reports/2027-01-01-T1.3.md`。
+- 当前 ISO 中仅含占位会话，HashWM/HashShell/安装器尚未实现。
