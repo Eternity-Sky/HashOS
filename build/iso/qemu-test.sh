@@ -11,7 +11,7 @@ set -uo pipefail
 ISO="${1:?usage: qemu-test.sh <ISO> <OUT_DIR> [bios|uefi]}"
 OUT_DIR="${2:?usage: qemu-test.sh <ISO> <OUT_DIR> [bios|uefi]}"
 MODE="${3:-bios}"
-BOOT_TIMEOUT="${QEMU_BOOT_TIMEOUT:-900}"
+BOOT_TIMEOUT="${QEMU_BOOT_TIMEOUT:-300}"
 
 ISO="$(cd "$(dirname "$ISO")" && pwd)/$(basename "$ISO")"
 mkdir -p "$OUT_DIR"

@@ -35,30 +35,30 @@ check() {
 
 wait_active() {
     local unit="$1" i
-    for i in $(seq 1 45); do
+    for i in $(seq 1 30); do
         systemctl is-active --quiet "$unit" && return 0
-        sleep 2
+        sleep 1
     done
     return 1
 }
 
 wait_proc() {
     local user="$1" comm="$2" i
-    for i in $(seq 1 45); do
+    for i in $(seq 1 20); do
         pgrep -u "$user" -x "$comm" >/dev/null 2>&1 && return 0
-        sleep 2
+        sleep 1
     done
     return 1
 }
 
 wait_network() {
     local i state
-    for i in $(seq 1 45); do
+    for i in $(seq 1 30); do
         state=$(nmcli -t -f STATE general 2>/dev/null || true)
         if [ "$state" = "connected" ]; then
             ip -4 -br addr show scope global 2>/dev/null | grep -q 'inet ' && return 0
         fi
-        sleep 2
+        sleep 1
     done
     return 1
 }
@@ -105,9 +105,13 @@ else
     out "HASHOS_VERIFY_RESULT=${RESULT}"
     out "--- diagnostics: greetd ---"
     systemctl status greetd --no-pager 2>&1 | tail -20 | while IFS= read -r l; do out "DIAG $l"; done
-    journalctl -b -u greetd -n 30 --no-pager 2>&1 | while IFS= read -r l; do out "DIAG $l"; done
+    journalctl -b -u greetd -n 40 --no-pager 2>&1 | while IFS= read -r l; do out "DIAG $l"; done
+    out "--- diagnostics: live-config ---"
+    journalctl -b -u live-config -n 30 --no-pager 2>&1 | while IFS= read -r l; do out "DIAG $l"; done
     out "--- diagnostics: processes ---"
     ps -eo user,pid,comm,args 2>/dev/null | grep -E 'cage|foot|greeter|wireplumber|pipewire' | grep -v grep | while IFS= read -r l; do out "DIAG $l"; done
+    out "--- diagnostics: failed units ---"
+    systemctl --failed --no-legend --no-pager 2>&1 | while IFS= read -r l; do out "DIAG $l"; done
     out "HASHOS_VERIFY_FAIL"
 fi
 exit 0

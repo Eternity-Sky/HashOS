@@ -46,9 +46,15 @@ log "live-build: $(lb --version 2>/dev/null | head -1 || echo unknown)"
 WORK="${HASHOS_ISO_WORKDIR:-/tmp/hashos-iso-work}"
 rm -rf "$WORK"
 mkdir -p "$WORK"
-cp -a "$REPO_ROOT/config/live-build/." "$WORK/config/"
-chmod +x "$WORK/config/auto/config"
-chmod +x "$WORK"/config/hooks/normal/*.chroot 2>/dev/null || true
+# live-build reads auto/config from the project root and hooks/includes/
+# package-lists from config/. The repo keeps both under config/live-build/.
+mkdir -p "$WORK/auto" "$WORK/config"
+cp "$REPO_ROOT/config/live-build/auto/config" "$WORK/auto/config"
+cp -a "$REPO_ROOT/config/live-build/hooks" "$WORK/config/"
+cp -a "$REPO_ROOT/config/live-build/includes.chroot" "$WORK/config/"
+cp -a "$REPO_ROOT/config/live-build/package-lists" "$WORK/config/"
+chmod +x "$WORK/auto/config"
+chmod +x "$WORK/config/hooks/normal/*.chroot" 2>/dev/null || true
 
 cd "$WORK"
 START=$(date +%s)
