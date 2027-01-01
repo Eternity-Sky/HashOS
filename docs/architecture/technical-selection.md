@@ -22,12 +22,12 @@
 | Compositor | **Smithay**（Rust） | 纯 Rust、自主可控、活跃维护 |
 | 自主 Shell | HashShell（Rust） | 面板/通知/概览/锁屏/菜单 |
 | 设计系统 | HashTheme（设计令牌 JSON/TOML + Rust 运行时） | 统一视觉、可换肤 |
-| 桌面文件管理器 | HashFiles（Rust，候选 UI：iced/egui/slint 之一，Phase 3 原型定） | 自主应用 |
+| 桌面文件管理器 | HashFiles（Rust；UI 框架为待验证项，见下文“待验证 UI 框架”） | 自主应用 |
 | 文件索引 | 不引入 tracker 等重型索引；HashFiles 直接读目录 | 轻量优先 |
 | 终端 | HashTerminal（Rust；候选 alacritty/wezterm 内核或自研 VTE） | 自主应用 |
 | 设置 | HashSettings（Rust） | 自主应用 |
 | 应用商店 | HashStore（聚合 DEB/Flatpak/AppImage） | 自主应用 |
-| 登录管理器 | greetd（首选，轻量）或自研 HashLogin | Phase 3 评估；greetd 仅作 greeter 协议后端 |
+| 登录管理 | greetd（会话管理 + PAM）+ HashLogin（Rust 图形 greeter） | 已确认，职责边界见 ARCHITECTURE.md §12 |
 | 首启向导 | HashWelcome（Rust） | 自主应用 |
 
 ## 多媒体 / 设备
@@ -56,7 +56,7 @@
 | 类别 | 选型 |
 |---|---|
 | 系统核心语言 | Rust（stable channel，锁版本） |
-| GUI 工具集 | iced 或 slint（HashShell/HashFiles）；Phase 3 原型对比后定稿 |
+| GUI 工具集 | 待验证项，不提前选定：iced、Slint（另保留 egui 作为对照） |
 | Wayland 开发 | smithay + wayland-rs |
 | 终端模拟 | alacritty_terminal / wezterm-term 或自研（Phase 5 评估） |
 | 构建/CI 辅助 | Python 3 + Shell |
@@ -67,6 +67,19 @@
 - 必备：浏览器（Firefox ESR 或 Chromium 二选一待评估）、文件管理器、终端、文本编辑器、图像查看器、归档管理器、计算器。
 - 中文必备：中文输入法（fcitx5 + 内置中文引擎或 RIME）、中文字体（Noto Sans/Serif CJK SC）、中文界面语言包。
 - 原则：默认软件尽量少而精，控制 ISO 体积；重型软件经 HashStore 推荐。
+
+## 待验证 UI 框架（GAP-8，尚未选定）
+
+以下均为候选，不提前定稿。Phase 3 用同一组原型（HashFiles 列表视图 + HashShell 面板/启动器）实际对比后决定：
+
+| 候选 | 说明 | 待验证项 |
+|---|---|---|
+| iced | Rust 原生、Elm 风格 | Wayland layer-shell 支持、中文排版、包体积、内存占用、主题热切换 |
+| Slint | 声明式 UI | 同上 |
+| egui | 即时模式（对照项） | 同上，重点看可访问性与排版质量 |
+| 自研（Wayland layer-shell + 2D 绘制） | 完全可控 | 开发成本与长期维护风险 |
+
+评估门槛：必须支持 HashTheme 令牌、中文文本整形、layer-shell、无持续空转重绘、可关闭动画。
 
 ## 明确不选
 

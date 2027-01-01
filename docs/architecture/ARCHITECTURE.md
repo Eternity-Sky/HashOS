@@ -1,6 +1,6 @@
 # HashOS Architecture Design v1.0
 
-状态：Phase 0 定稿候选，待项目负责人批准。
+状态：v1.1（2027-01-01），已按负责人 T0 验收指令完成 GAP 修订（运行模式、HashLogin/greetd/PAM 职责边界）。
 
 ## 1. 定位
 
@@ -60,7 +60,7 @@ HashWM 不是 GNOME/KDE 的 fork，是独立 Smithay compositor；不允许"改�
 | HashSettings | 系统设置 | Rust |
 | HashStore | 应用商店（DEB/Flatpak/AppImage 聚合） | Rust |
 | HashTerminal | 终端 | Rust |
-| HashLogin | 登录界面（ greetd 后端或自研） | Rust |
+| HashLogin | greetd 的图形 greeter（登录/锁屏界面） | Rust |
 | HashWelcome | 首次启动向导（语言/网络/镜像源/用户） | Rust |
 | HashDesktop | 桌面图标与小组件层 | Rust |
 | HashTheme | 设计令牌、主题文件格式、运行时切换 | Rust（核心）+ 数据文件 |
@@ -73,7 +73,7 @@ HashWM 不是 GNOME/KDE 的 fork，是独立 Smithay compositor；不允许"改�
 
 - systemd 作为 init 与服务管理。
 - 会话入口：`hash-session.target` → `hash-compositor.service`（HashWM）→ HashShell。
-- greetd 或自研 HashLogin 作为显示管理器，二选一在 Phase 3 通过原型评估。
+- 显示管理采用 **greetd + HashLogin** 组合：greetd 负责会话管理与 PAM 调用，HashLogin 是 greetd 的图形 greeter（职责边界见 §12）。
 - Display Manager、音频、网络均走标准 systemd unit / D-Bus 激活。
 
 ## 6. 软件生态兼容
@@ -117,3 +117,54 @@ HashWM 不是 GNOME/KDE 的 fork，是独立 Smithay compositor；不允许"改�
 - 每个 Phase 有明确验收标准，见 phase1-plan.md 及后续计划。
 - 兼容性与性能测试方案见 compat-testing.md / benchmarks.md。
 - 未通过真实硬件/真实软件的验证不得宣称支持。
+
+## 11. 运行模式：标准模式与轻量模式
+
+HashOS 提供两种运行模式，由用户在设置中手动切换；首次启动时可根据硬件检测给出推荐，但不强制。
+
+| 项目 | 标准模式 | 轻量模式 |
+|---|---|---|
+| 定位 | 完整 HashOS 视觉体验 | 低资源占用，适配老电脑与软件渲染环境 |
+| 动画 | 使用 HashTheme 的标准动效时长 | 关闭非必要动画，只保留必要的即时应答 |
+| 阴影 | 适度实体阴影 | 去除窗口/面板阴影，用细边框与明度差区分层级 |
+| 半透明 | 仅允许克制的实体色块叠层，不使用毛玻璃/液态玻璃 | 全部使用不透明实体色 |
+| 合成与重绘 | 正常合成，避免持续空转重绘 | 减少重绘区域，拖动/缩放走轻量路径 |
+| 过渡效果 | 面板/菜单/工作区使用克制的过渡 | 去掉过渡，直接切换 |
+
+共同约束：
+
+1. 两种模式共享同一套 HashTheme 设计语言：同一色彩体系、间距栅格、圆角语义、字体层级与图标系统。
+2. 轻量模式只减少动画、阴影和非必要效果，不改变布局、控件形态和交互逻辑，不能退化成过时的桌面。
+3. 所有效果都必须可以关闭；核心功能不得只存在于标准模式。
+4. 模式以 HashTheme 令牌表达（如 `motion.enabled`、`elevation.level`、`surface.opacity`），由 HashWM 与 HashShell 统一读取；应用不得自行决定模式。
+5. 模式切换实时生效并持久化到用户配置，不需要注销。
+6. 两种模式的资源占用与响应差异必须有实测数据（见 benchmarks.md），未实测不得宣称达标。
+
+### 硬件模式推荐策略
+
+首次启动与硬件变化时，系统按以下原则评估并给出推荐，而不是写死规则：
+
+1. 评估可用内存（总量与可用量）。
+2. 评估 GPU 与驱动能力。
+3. 评估是否使用软件渲染。
+4. 根据实际设备情况推荐标准模式或轻量模式。
+5. 用户始终可以手动覆盖推荐；手动选择后不再被自动推荐覆盖。
+6. 不允许未经实测就写死具体硬件阈值；阈值必须来自 Phase 2/6 的实测数据，并在文档中记录测量环境。
+7. 推荐模式不意味着自动关闭用户功能：推荐只影响默认的模式选择，不删除或禁用任何功能与设置项。
+
+- 推荐逻辑属于 HashSettings 与会话启动层，结果通过 HashTheme 模式令牌生效。
+- 硬件检测失败或信息不足时不给出推荐，由用户手动选择。
+
+## 12. 显示管理职责边界：HashLogin / greetd / PAM
+
+| 组件 | 负责 | 不负责 |
+|---|---|---|
+| greetd | 显示管理器与会话管理：管理登录终端、启动 greeter、调用 PAM 认证、按认证结果启动或结束用户会话 | 不绘制任何界面 |
+| HashLogin | greetd 的图形 greeter：登录界面、锁屏界面、用户列表、会话选择、关机/重启入口；把用户输入交给 greetd IPC | 不直接调用 PAM、不管理会话、不直接启动 HashWM/HashShell、不保存明文密码 |
+| PAM | 凭据校验与会话准备（`pam_unix`、`pam_systemd` 等标准模块） | 不包含界面逻辑 |
+
+流程：`greetd` 启动 `HashLogin`（greeter）→ 用户提交凭据 → `greetd` 调 PAM 校验 → 成功后 `greetd` 以该用户启动 `hash-session.target`（HashWM → HashShell）。
+
+- HashLogin 退出后 greetd 重新拉起 greeter，支持注销与切换用户。
+- 锁屏复用 HashLogin 的界面代码，由会话内锁屏服务触发；登录与锁屏是同一套组件。
+- 该边界为已确认架构，不再在 greetd 与自研显示管理器之间二选一。
