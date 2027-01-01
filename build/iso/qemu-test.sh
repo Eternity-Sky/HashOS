@@ -76,6 +76,19 @@ START=$(date +%s)
 qemu-system-x86_64 "${QEMU_ARGS[@]}" > "$QEMU_OUT" 2>&1 &
 QPID=$!
 
+# The live-build boot menu (syslinux BIOS / GRUB UEFI) waits for Enter by
+# default. Press Enter through the QEMU monitor until the kernel starts.
+(
+    sleep 12
+    for _ in $(seq 1 18); do
+        if [ -S "$MONITOR" ] && command -v socat >/dev/null 2>&1; then
+            printf 'sendkey ret\n' | timeout 5 socat - "UNIX-CONNECT:$MONITOR" >/dev/null 2>&1 || true
+        fi
+        sleep 4
+    done
+) &
+PRESS_PID=$!
+
 screenshot() {
     if [ -S "$MONITOR" ]; then
         if command -v socat >/dev/null 2>&1; then
@@ -123,6 +136,7 @@ while true; do
 done
 
 sleep 3
+kill "$PRESS_PID" 2>/dev/null || true
 screenshot
 QEMU_RSS_KB=$(ps -o rss= -p "$QPID" 2>/dev/null | tr -d ' ' || true)
 QEMU_PEAK_KB=""
