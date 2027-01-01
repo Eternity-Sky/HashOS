@@ -1,5 +1,7 @@
 # HashOS Development Report — Phase 0 Architecture
 
+> 编号说明（FIX-T1.1-01）：本文中的旧 Phase 1 任务编号 T1.1–T1.6 已统一重命名为 LEGACY-PHASE1-01 至 LEGACY-PHASE1-06（见 `docs/architecture/phase1-plan.md`），与当前 T1 阶段编号无关。
+
 **1. 当前阶段**
 
 - Phase：0 — Architecture

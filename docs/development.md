@@ -22,9 +22,10 @@ cargo build --workspace        # 本地编译验证（轻量允许）
 ## 目录速览
 
 - `rust/` — Rust workspace（hash-theme 为首个 crate，其余组件按 Phase 逐个加入）
-- `packages/` — DEB 打包骨架（T1.3 启用）
+- `packages/` — DEB 打包骨架（开始 DEB 打包流水线时启用，对应 LEGACY-PHASE1-03）
 - `config/` — live-build / apt / systemd 配置（Phase 1 后续任务）
 - `build/` — 构建脚本（Phase 1 后续任务）
+- 旧 Phase 1 构建任务编号为 `LEGACY-PHASE1-01` 至 `LEGACY-PHASE1-06`，见 `docs/architecture/phase1-plan.md`；当前 T1.x 编号以 T1 执行计划和对应报告为准。
 - `docs/architecture/` — 架构文档（含运行模式、显示管理职责边界）
 - `docs/requirements/` — 产品需求总表
 - `docs/reports/` — 任务报告归档

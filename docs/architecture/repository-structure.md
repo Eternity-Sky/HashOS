@@ -4,6 +4,7 @@
 - 日期：2027-01-01
 - 基线：`main` @ `afb14be`
 - 依据：`docs/architecture/ARCHITECTURE.md`、`directory-design.md`、`module-dependencies.md`、`technical-selection.md`、`docs/requirements/requirements-master.md`
+- 编号说明（FIX-T1.1-01）：本文件中的 T1.1 指当前 T1 执行计划（工程基础建设）；`phase1-plan.md` 的旧构建任务编号已统一重命名为 `LEGACY-PHASE1-01` 至 `LEGACY-PHASE1-06`，不再与本阶段 T1.x 混用。
 
 ## 1. 现有目录审查（实际文件，不含 `.git` 与构建产物）
 
@@ -68,10 +69,10 @@ HashOS/
 | HashLogin (`hash-login`) | `rust/hash-login/` | `packages/hash-login/` | greetd 的图形 greeter（登录/锁屏界面）；通过 greetd IPC 提交凭据 | HashTheme、greetd IPC、Wayland 客户端 | PAM 直接调用、会话管理、直接启动 HashWM/HashShell | Phase 3-4 | 未创建 |
 | HashStore (`hash-store`) | `rust/hash-store/` | `packages/hash-store/` | 应用商店：DEB/APT、Flatpak、AppImage 聚合 | HashTheme、Flatpak D-Bus、apt/dpkg 接口、AppImage 元数据 | 自建包管理器或专有包格式 | Phase 4 | 未创建 |
 | HashTerminal (`hash-terminal`) | `rust/hash-terminal/` | `packages/hash-terminal/` | 终端模拟器 | HashTheme、终端内核库（待 Phase 3/4 评估） | HashWM 内部实现 | Phase 4 | 未创建 |
-| HashUpdate (`hash-update`) | `rust/hash-update/` | `packages/hash-update/` | APT 更新前端（检查/安装更新），不自建包管理器 | HashTheme、apt/dpkg 接口、polkit | 自建包管理器 | Phase 4 | 未创建（现有目录设计与依赖文档未列出，见 §6） |
+| HashUpdate (`hash-update`) | `rust/hash-update/` | `packages/hash-update/` | APT 更新前端：更新检查、更新信息展示、更新操作与必要的权限请求；使用 Debian APT/dpkg 体系 | HashTheme、Debian APT/dpkg 系统接口、polkit（必要权限请求） | 自建包管理器、绕过系统包管理机制、成为底层包管理服务 | Phase 4 | 正式架构已确认（FIX-T1.1-01），未创建 |
 | HashInstaller (`hash-installer`) | `rust/hash-installer/` | `packages/hash-installer/` | Live 环境安装程序：分区、格式化（ext4 默认 / btrfs 可选）、部署 rootfs、引导配置 | HashTheme、parted/lsblk、mkfs、grub-install | 日常会话运行时依赖 | Phase 5 | 未创建 |
-| HashWelcome (`hash-welcome`) | `rust/hash-welcome/` | `packages/hash-welcome/` | 首次启动向导（语言、网络、镜像源、用户） | HashTheme、NetworkManager D-Bus、polkit | 直接保存明文密码 | Phase 4 | 未创建（架构文档已有，非本轮新增） |
-| HashDesktop (`hash-desktop`) | `rust/hash-desktop/` | `packages/hash-desktop/` | 桌面图标/小组件层（layer-shell 客户端） | HashTheme、Wayland layer-shell | HashWM 内部实现 | Phase 4+ | 未创建（架构文档已有） |
+| HashWelcome (`hash-welcome`) | `rust/hash-welcome/` | `packages/hash-welcome/` | 首次启动向导（语言、网络、镜像源、用户） | HashTheme、NetworkManager D-Bus；写 /etc 配置需 root（polkit 或安装期特权） | 直接保存明文密码 | Phase 4 | 正式架构规划模块（已确认保留），未创建 |
+| HashDesktop (`hash-desktop`) | `rust/hash-desktop/` | `packages/hash-desktop/` | 桌面图标与小组件层（layer-shell 客户端，桌面层） | HashTheme；HashWM 桌面层协议（layer-shell）；HashFiles（打开目录） | HashWM 内部实现 | Phase 4+ | 正式架构规划模块（已确认保留），未创建 |
 | hash-i18n metapackage | — | `packages/hash-i18n/` | 中文语言包、输入法（fcitx5）、字体依赖集合 | Debian 包依赖 | 代码逻辑 | Phase 5 | 未创建 |
 | hashos-meta metapackage | — | `packages/hashos-meta/` | `hashos-desktop` 等元包 | 自有包 | 代码逻辑 | Phase 5 | 未创建 |
 
@@ -100,15 +101,16 @@ HashInstaller
 - `hash-login` 按 `ARCHITECTURE.md §12`：greetd 管会话与 PAM，HashLogin 只做界面。
 - `hash-installer` 只在 Live 环境运行，不进入日常会话依赖图。
 
-## 6. 审查发现（需负责人决定）
+## 6. 审查发现与处理结果
 
-1. **HashUpdate 未出现在目录设计与模块依赖文档中**：`requirements-master.md`（REQ-APP-008）与启动指令要求 HashUpdate，但 `directory-design.md` 与 `module-dependencies.md` 未列 `hash-update` crate/package 与依赖。建议在架构文档中补充 `hash-update` 条目；本轮未擅自修改已批准架构文档。
-2. **任务编号冲突**：`phase1-plan.md` 原使用 T1.1–T1.6 表示构建基础设施任务（脚手架、Rust 基线、DEB、ISO、QEMU、最小会话），与本轮 T1 指令的 T1.1–T1.5（结构审查、Rust 工程基础、Debian 验证、UI 原型、CI 质量）编号含义不同。建议负责人确认：以本轮 T1 任务编号为准，并在 `phase1-plan.md` 标注旧编号已归档或重命名，避免后续报告歧义。本轮未修改该文档。
-3. **`hash-welcome` 与 `hash-desktop`**：两份已有架构文档中包含但不在本轮 T1.1 指令列举的模块清单内；本文件保留其规划位置，实际创建仍按 Phase 4 计划。
-4. **Rust workspace 结构**：当前 `rust/` 是独立 workspace（根在 `rust/Cargo.toml`），已可正常构建；本轮不调整位置，避免无意义迁移。
+1. **HashUpdate 已正式纳入架构（FIX-T1.1-01，已解决）**：`directory-design.md` 已添加 `rust/hash-update/` 与 `packages/hash-update/`；`module-dependencies.md` 已添加构建期、运行时与模块依赖条目；`ARCHITECTURE.md` 与 `requirements-master.md` 同步说明。HashUpdate 只是 APT 更新前端（更新检查、信息展示、更新操作、必要权限请求），不自建包管理器，不绕过系统包管理机制，不成为底层包管理服务。
+2. **任务编号冲突（FIX-T1.1-01，已解决）**：`phase1-plan.md` 的旧构建任务编号已全部重命名为 `LEGACY-PHASE1-01` 至 `LEGACY-PHASE1-06`，原有内容保留；当前 T1.x 编号以本轮 T1 执行计划为准。
+3. **`hash-welcome` 与 `hash-desktop`（已核对一致）**：两份模块保留在正式架构规划中；名称、职责、依赖关系和计划阶段已在 `ARCHITECTURE.md`、`directory-design.md`、`module-dependencies.md` 与本文件间对齐。本轮不创建源码或 crate。
+4. **Rust workspace 结构**：当前 `rust/` 是独立 workspace（根在 `rust/Cargo.toml`），已可正常构建；不调整位置，避免无意义迁移。
 
 ## 7. T1.1 结论
 
 - 现有结构符合已批准架构：`docs/` + `rust/` 已就位，没有空目录或冗余文件。
-- 本轮不创建任何新目录，不新增 crate。后续模块按 §3 的时机创建。
+- HashUpdate 已纳入正式架构；HashWelcome、HashDesktop 保留为正式规划模块。
+- 不创建任何新目录，不新增 crate。后续模块按 §3 的时机创建。
 - 模块职责、依赖方向和边界按 §4、§5 固定；如与后续实现冲突，先提方案再修改。

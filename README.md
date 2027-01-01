@@ -3,7 +3,7 @@
 基于 Debian 13 (trixie) Stable 的独立 Linux 桌面发行版：自主桌面 UI、自主系统交互、自主开发的核心应用、完整中文体验、Linux 软件兼容、极致轻量化，支持新旧 PC。
 
 - 目标仓库：https://github.com/Eternity-Sky/HashOS
-- 当前阶段：**Phase 1 — Build Infrastructure**（Phase 0 验收修订已完成于 `reboot/v1.0`，T1.2 及后续任务待负责人批准）
+- 当前阶段：**T1 — 工程基础建设**（T1.1 仓库结构审查待验收；后续 T1.2 等待批准）
 - 开发分支：`main` 为稳定基线，新工作从 `reboot/v1.0` 或功能分支经 PR 合入
 - 构建策略：**所有构建（含 ISO、chroot、QEMU 测试）尽可能在 GitHub Actions 中完成，不在本地构建**
 - 许可证：[GPL-3.0-or-later](LICENSE)
@@ -31,7 +31,7 @@
 | [docs/architecture/localization.md](docs/architecture/localization.md) | 中文化方案 |
 | [docs/architecture/compat-testing.md](docs/architecture/compat-testing.md) | 软件兼容性测试方案 |
 | [docs/architecture/benchmarks.md](docs/architecture/benchmarks.md) | 性能基准测试方案 |
-| [docs/architecture/phase1-plan.md](docs/architecture/phase1-plan.md) | Phase 1 详细开发计划 |
+| [docs/architecture/phase1-plan.md](docs/architecture/phase1-plan.md) | Phase 1 详细开发计划（旧构建任务编号已重命名为 LEGACY-PHASE1-01..06） |
 | [docs/requirements/requirements-master.md](docs/requirements/requirements-master.md) | 产品需求总表 v1.0 |
 | [docs/development.md](docs/development.md) | 开发说明与分支规则 |
 

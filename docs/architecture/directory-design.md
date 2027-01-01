@@ -29,6 +29,7 @@ HashOS/
 │   ├── hash-settings/
 │   ├── hash-store/
 │   ├── hash-terminal/
+│   ├── hash-update/             # APT 更新前端（不自建包管理器）
 │   ├── hash-login/
 │   ├── hash-welcome/
 │   ├── hash-installer/
@@ -44,6 +45,7 @@ HashOS/
 │   ├── hash-settings/
 │   ├── hash-store/
 │   ├── hash-terminal/
+│   ├── hash-update/
 │   ├── hash-login/
 │   ├── hash-welcome/
 │   └── hash-installer/

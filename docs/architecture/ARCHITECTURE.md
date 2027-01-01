@@ -65,7 +65,7 @@ HashWM 不是 GNOME/KDE 的 fork，是独立 Smithay compositor；不允许"改�
 | HashDesktop | 桌面图标与小组件层 | Rust |
 | HashTheme | 设计令牌、主题文件格式、运行时切换 | Rust（核心）+ 数据文件 |
 | HashInstaller | 安装程序（Live 环境下运行） | Rust |
-| HashUpdate | 系统更新前端 | Rust |
+| HashUpdate | APT 更新前端（更新检查、信息展示、执行更新与必要权限请求；使用 Debian APT/dpkg，不自建包管理器） | Rust |
 
 所有应用共享 HashTheme 的设计令牌，禁止各自定义色彩/字体/圆角。
 
@@ -103,7 +103,7 @@ HashWM 不是 GNOME/KDE 的 fork，是独立 Smithay compositor；不允许"改�
 - 默认文件系统：ext4（稳定、通用、易修复）。
 - 可选：btrfs（快照/压缩，HashInstaller 中提供）。
 - 分区方案提供"简单/手动"两种模式，默认 UEFI+ext4 单根分区（可选独立 /home）。
-- APT 用于系统更新；HashUpdate 只是前端，不自建包管理器。
+- APT 用于系统更新；HashUpdate 只是 APT 更新前端，负责更新检查、更新信息展示、更新操作和必要的权限请求，不自建包管理器，不绕过系统包管理机制。
 
 ## 9. 构建与 CI
 
