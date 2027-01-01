@@ -75,4 +75,5 @@ HashOS/
 - 版本统一走 git tag + `debian/changelog`；CI 负责生成 `.deb`、`Packages.gz`、`Release`。
 - 文档与报告必须入库，报告存 `docs/reports/YYYY-MM-DD-<task>.md`。
 - 构建产物一律不入库；仅存 manifest 与测试结果摘要。
-- 应用之间不直接链接彼此私有代码；HashDesktop 作为 HashWM 提供的 layer-shell 协议客户端运行，打开目录使用 xdg-open、URI 处理或相应 D-Bus 接口，不链接 HashFiles 私有代码或内部 API。
+- 应用之间不直接链接彼此私有代码；HashShell、HashDesktop 作为用户会话中 HashWM 提供的 layer-shell（`wlr-layer-shell-unstable-v1`）协议客户端运行；HashDesktop 打开目录使用 xdg-open、URI 处理或相应 D-Bus 接口，不链接 HashFiles 私有代码或内部 API。
+- HashLogin 是 greetd 的图形 greeter，在用户会话之前运行，不是用户会话 HashWM 的客户端；其登录图形环境方案待 Phase 3 原型验证。HashTheme 是主题公共 API 与设计令牌，不是 Wayland 协议。

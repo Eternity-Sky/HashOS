@@ -46,17 +46,32 @@ Debian Stable 基础
 | HashSettings | HashTheme；各 D-Bus 服务（NM/Power/PipeWire）；polkit |
 | HashStore | HashTheme；Flatpak D-Bus API；apt/dpkg（DEB 源）；AppImage 元数据解析 |
 | HashTerminal | HashTheme；可选 shell 集成（$TERM_PROGRAM） |
-| HashLogin | PAM、systemd-logind；HashTheme |
+| HashLogin | greetd IPC（凭据经 greetd 转交，不直接调用 PAM）；HashTheme；登录阶段的图形环境（待 Phase 3 原型验证，不依赖用户会话 HashWM） |
 | HashUpdate | HashTheme；Debian APT/dpkg 体系（经系统包管理接口调用）；polkit（必要的权限请求）。仅为更新前端，不自建包管理器，不绕过系统包管理机制，不成为底层包管理服务 |
 | HashWelcome | HashTheme；NetworkManager D-Bus；写 /etc 配置需 root（polkit 或安装期特权） |
 | HashInstaller | HashTheme；parted/lsblk（或 Rust 封装）、mkfs、grub-install；运行于 Live 环境 |
-| HashWM | smithay、wayland-server、drm/gbm、seat/logind；输出 HashTheme 协议给 Shell |
+| HashWM | smithay、wayland-server、drm/gbm、seat/logind；读取 HashTheme 公共 API/设计令牌；与 HashShell 的窗口状态通信走明确的 Wayland 协议（如 ext-foreign-toplevel-list）或经评审的 IPC。HashTheme 不是 Wayland 协议，HashWM 不向 Shell“输出 HashTheme 协议” |
+
+## 登录阶段与用户会话（顺序）
+
+```
+greetd（会话管理，调用 PAM）
+  └── HashLogin（greeter，自带/独立图形环境，方案待验证；不是 HashWM 的客户端）
+        └── 认证成功 → 启动用户会话（systemd --user）
+              └── HashWM（compositor）
+                    ├── HashShell（layer-shell 客户端）
+                    └── HashDesktop（layer-shell 客户端）
+```
+
+- HashLogin 不能假设可以连接尚未启动的用户会话 HashWM；其登录图形环境采用独立 Wayland compositor 还是其他方案，需在 Phase 3 原型验证后定案。
+- 锁屏复用 HashLogin 的界面组件代码，但在用户会话内由 HashShell 的 layer-shell 锁屏层呈现。
 
 ## 关键解耦点
 
 - **HashTheme 与 UI 框架解耦**：UI 用 iced/slint/自研均可，主题是数据 + API。
 - **HashShell 与 HashWM 解耦**：Shell 是 layer-shell 客户端，理论上可被其他 compositor 复用（便于测试）。
-- **HashWM 与 layer-shell 客户端**：HashWM 提供 Wayland layer-shell 协议支持；HashShell、HashDesktop、HashLogin 均作为标准 layer-shell/Wayland 客户端运行，不链接 compositor 私有实现。
+- **HashWM 与 layer-shell 客户端**：HashWM 通过 Smithay 的 `wlr_layer` 模块实现 `wlr-layer-shell-unstable-v1`；HashShell、HashDesktop 是用户会话中 HashWM 的 layer-shell 客户端，不链接 compositor 私有实现。HashLogin 不是 HashWM 的客户端：它在 greetd 阶段先于用户会话运行，用户会话中的 HashWM 尚未启动。
+- **HashTheme 不是 Wayland 协议**：HashTheme 提供公共主题 API、设计令牌与主题数据模型；HashWM、HashShell、HashDesktop 等分别读取主题数据。HashWM 与 HashShell 的窗口状态通信由标准 Wayland 协议或经评审的 IPC 实现。
 - **HashDesktop 与 HashFiles 解耦**：HashDesktop 不链接 HashFiles 的私有代码或内部 API；打开目录通过 xdg-open、URI 处理或适当的 D-Bus 接口等标准系统机制完成。
 - **HashStore 与包管理解耦**：Flatpak/DEB/AppImage 各自 adapter，统一列表模型。
 - **HashUpdate 与包管理解耦**：HashUpdate 只是 APT 更新前端，负责更新检查、更新信息展示、更新操作与必要的权限请求；使用 Debian 的 APT/dpkg 体系，不自建包管理器，不绕过系统包管理机制，也不是底层包管理服务。

@@ -62,17 +62,17 @@ HashOS/
 | 模块（crate） | 源码路径 | DEB 路径 | 职责 | 允许依赖 | 禁止依赖 | 计划阶段 | 当前状态 |
 |---|---|---|---|---|---|---|---|
 | HashTheme (`hash-theme`) | `rust/hash-theme/` | `packages/hash-theme/` | 设计令牌（颜色、间距、圆角、动效、模式）与主题数据模型；最底层 | 无（叶子模块） | 任何 Hash 应用或系统服务 | Phase 3 | 源码已有；DEB 未建 |
-| HashWM (`hash-wm`) | `rust/hash-wm/` | `packages/hash-wm/` | Wayland compositor：DRM/GBM、输入、窗口管理、工作区、XWayland 管理 | Smithay、wayland-rs、drm/gbm、libinput、xkbcommon、logind | 任何 Hash 应用（含 HashShell） | Phase 3 | 未创建 |
-| HashShell (`hash-shell`) | `rust/hash-shell/` | `packages/hash-shell/` | 桌面 Shell：顶部面板、Dock、工作区、窗口管理界面、启动器、通知中心、快速设置、锁屏、桌面设置、系统状态 | HashTheme、Wayland layer-shell、ext-foreign-toplevel-list、D-Bus（NM/PipeWire/logind） | HashWM 内部实现；桌面 compositor 逻辑 | Phase 3 | 未创建 |
+| HashWM (`hash-wm`) | `rust/hash-wm/` | `packages/hash-wm/` | Wayland compositor：DRM/GBM、输入、窗口管理、工作区、XWayland 管理；实现 `wlr-layer-shell-unstable-v1`（Smithay `wlr_layer` 模块） | Smithay、wayland-rs、drm/gbm、libinput、xkbcommon、logind；HashTheme 公共 API/设计令牌 | 任何 Hash 应用（含 HashShell、HashDesktop、HashLogin） | Phase 3 | 未创建 |
+| HashShell (`hash-shell`) | `rust/hash-shell/` | `packages/hash-shell/` | 桌面 Shell：顶部面板、Dock、工作区、窗口管理界面、启动器、通知中心、快速设置、锁屏、桌面设置、系统状态 | HashTheme、Wayland layer-shell（`wlr-layer-shell-unstable-v1`，由 HashWM 提供）、ext-foreign-toplevel-list、D-Bus（NM/PipeWire/logind） | HashWM 内部实现；桌面 compositor 逻辑 | Phase 3 | 未创建 |
 | HashFiles (`hash-files`) | `rust/hash-files/` | `packages/hash-files/` | 文件管理器 | HashTheme、xdg-desktop-portal、D-Bus trash | HashWM 内部实现 | Phase 4 | 未创建 |
 | HashSettings (`hash-settings`) | `rust/hash-settings/` | `packages/hash-settings/` | 系统设置（主题、模式、网络、显示、语言、代理等） | HashTheme、D-Bus（NM/logind/PipeWire）、polkit、硬件检测接口 | HashWM 内部实现 | Phase 4 | 未创建 |
-| HashLogin (`hash-login`) | `rust/hash-login/` | `packages/hash-login/` | greetd 的图形 greeter（登录/锁屏界面）；通过 greetd IPC 提交凭据 | HashTheme、greetd IPC、Wayland 客户端 | PAM 直接调用、会话管理、直接启动 HashWM/HashShell | Phase 3-4 | 未创建 |
+| HashLogin (`hash-login`) | `rust/hash-login/` | `packages/hash-login/` | greetd 的图形 greeter（登录/锁屏界面）；通过 greetd IPC 提交凭据；登录阶段运行于独立图形环境（方案待 Phase 3 原型验证） | HashTheme、greetd IPC、greeter 图形环境（待验证，不依赖用户会话 HashWM） | PAM 直接调用、会话管理、作为用户会话 HashWM 的 layer-shell 客户端、直接启动 HashWM/HashShell | Phase 3-4 | 未创建 |
 | HashStore (`hash-store`) | `rust/hash-store/` | `packages/hash-store/` | 应用商店：DEB/APT、Flatpak、AppImage 聚合 | HashTheme、Flatpak D-Bus、apt/dpkg 接口、AppImage 元数据 | 自建包管理器或专有包格式 | Phase 4 | 未创建 |
 | HashTerminal (`hash-terminal`) | `rust/hash-terminal/` | `packages/hash-terminal/` | 终端模拟器 | HashTheme、终端内核库（待 Phase 3/4 评估） | HashWM 内部实现 | Phase 4 | 未创建 |
 | HashUpdate (`hash-update`) | `rust/hash-update/` | `packages/hash-update/` | APT 更新前端：更新检查、更新信息展示、更新操作与必要的权限请求；使用 Debian APT/dpkg 体系 | HashTheme、Debian APT/dpkg 系统接口、polkit（必要权限请求） | 自建包管理器、绕过系统包管理机制、成为底层包管理服务 | Phase 4 | 正式架构已确认（FIX-T1.1-01），未创建 |
 | HashInstaller (`hash-installer`) | `rust/hash-installer/` | `packages/hash-installer/` | Live 环境安装程序：分区、格式化（ext4 默认 / btrfs 可选）、部署 rootfs、引导配置 | HashTheme、parted/lsblk、mkfs、grub-install | 日常会话运行时依赖 | Phase 5 | 未创建 |
 | HashWelcome (`hash-welcome`) | `rust/hash-welcome/` | `packages/hash-welcome/` | 首次启动向导（语言、网络、镜像源、用户） | HashTheme、NetworkManager D-Bus；写 /etc 配置需 root（polkit 或安装期特权） | 直接保存明文密码 | Phase 4 | 正式架构规划模块（已确认保留），未创建 |
-| HashDesktop (`hash-desktop`) | `rust/hash-desktop/` | `packages/hash-desktop/` | 桌面图标与小组件层（HashWM 提供的 layer-shell 协议客户端，桌面层） | HashTheme；Wayland layer-shell（HashWM 提供协议）；打开目录用标准系统接口（xdg-open、URI 处理或相应 D-Bus 接口） | HashWM 内部实现；HashFiles 私有代码或内部 API | Phase 4+ | 正式架构规划模块（已确认保留），未创建 |
+| HashDesktop (`hash-desktop`) | `rust/hash-desktop/` | `packages/hash-desktop/` | 桌面图标与小组件层（HashWM 提供的 layer-shell 协议客户端，桌面层） | HashTheme；Wayland layer-shell（`wlr-layer-shell-unstable-v1`，HashWM 提供协议）；打开目录用标准系统接口（xdg-open、URI 处理或相应 D-Bus 接口） | HashWM 内部实现；HashFiles 私有代码或内部 API | Phase 4+ | 正式架构规划模块（已确认保留），未创建 |
 | hash-i18n metapackage | — | `packages/hash-i18n/` | 中文语言包、输入法（fcitx5）、字体依赖集合 | Debian 包依赖 | 代码逻辑 | Phase 5 | 未创建 |
 | hashos-meta metapackage | — | `packages/hashos-meta/` | `hashos-desktop` 等元包 | 自有包 | 代码逻辑 | Phase 5 | 未创建 |
 
@@ -85,18 +85,22 @@ HashTheme（叶子，所有 UI 的公共依赖）
 HashWM（compositor，不依赖任何 Hash 应用）
       ▲ 标准 Wayland 协议（layer-shell / xdg-shell / ext-foreign-toplevel-list）
       │
-HashShell / HashDesktop / HashLogin（界面层客户端）
+HashShell / HashDesktop（用户会话中 HashWM 的 layer-shell 客户端）
       ▲
       │
 HashFiles / HashSettings / HashStore / HashTerminal / HashWelcome / HashUpdate（应用层）
       ▲
       │（仅 Live 环境）
 HashInstaller
+
+独立于用户会话：greetd → HashLogin（图形 greeter，登录图形环境方案待 Phase 3 原型验证，不是 HashWM 的客户端）
 ```
 
 - 系统服务（systemd、D-Bus、PipeWire、NetworkManager、Mesa、udev、Flatpak、XWayland）由 Debian Stable 提供，自主模块只做客户端集成，不 fork。
 - 应用之间不直接链接彼此的私有代码；共享能力（设计令牌）只通过 `hash-theme` 公共 API 提供，跨进程状态走 D-Bus 或标准 Wayland 协议。
-- HashWM 提供 Wayland layer-shell 协议支持；HashShell、HashDesktop 作为 layer-shell 客户端运行。HashDesktop 打开目录时使用 xdg-open、URI 处理或适当的 D-Bus 接口，不链接 HashFiles 私有代码或内部 API。
+- HashWM 经 Smithay 的 `wlr_layer` 模块实现 `wlr-layer-shell-unstable-v1`；HashShell、HashDesktop 作为用户会话中的 layer-shell 客户端运行。HashLogin 是 greetd 的图形 greeter，在用户会话之前运行，不是用户会话 HashWM 的客户端。
+- HashDesktop 打开目录时使用 xdg-open、URI 处理或适当的 D-Bus 接口，不链接 HashFiles 私有代码或内部 API。
+- HashTheme 是主题公共 API、设计令牌与主题数据模型，不是 Wayland 协议；HashWM、HashShell、HashDesktop 等分别读取主题数据。
 - `hash-theme` 保持零第三方依赖或最小依赖，不得反向依赖 UI 框架，保证 UI 框架待定（GAP-8）不被主题层锁死。
 - `hash-wm` 与 `hash-shell` 严格分层：窗口如何显示归 compositor，用户如何交互归 shell。
 - `hash-login` 按 `ARCHITECTURE.md §12`：greetd 管会话与 PAM，HashLogin 只做界面。
@@ -108,7 +112,7 @@ HashInstaller
 2. **任务编号冲突（FIX-T1.1-01，已解决）**：`phase1-plan.md` 的旧构建任务编号已全部重命名为 `LEGACY-PHASE1-01` 至 `LEGACY-PHASE1-06`，原有内容保留；当前 T1.x 编号以本轮 T1 执行计划为准。
 3. **`hash-welcome` 与 `hash-desktop`（已核对一致）**：两份模块保留在正式架构规划中；名称、职责、依赖关系和计划阶段已在 `ARCHITECTURE.md`、`directory-design.md`、`module-dependencies.md` 与本文件间对齐。本轮不创建源码或 crate。
 4. **Rust workspace 结构**：当前 `rust/` 是独立 workspace（根在 `rust/Cargo.toml`），已可正常构建；不调整位置，避免无意义迁移。
-5. **HashDesktop 对 HashFiles 的直接依赖（PR #2 最终审查修订，已解决）**：原 `module-dependencies.md` 写有“HashFiles（打开目录）”，与“应用之间不直接链接私有代码”的原则冲突。已改为通过标准系统接口（xdg-open、URI 处理、相应 D-Bus 接口）打开目录；明确 HashWM 提供 layer-shell 协议、HashDesktop 作为 layer-shell 客户端运行；同步检查其他应用依赖，未发现其他应用间私有代码直接依赖。
+5. **HashDesktop 对 HashFiles 的直接依赖（PR #2 审查修订，已解决）**：原 `module-dependencies.md` 写有“HashFiles（打开目录）”，与“应用之间不直接链接私有代码”的原则冲突。已改为通过标准系统接口（xdg-open、URI 处理、相应 D-Bus 接口）打开目录；明确 HashWM 提供 layer-shell 协议、HashDesktop 作为 layer-shell 客户端运行；同步检查其他应用依赖，未发现其他应用间私有代码直接依赖。
 
 ## 7. T1.1 结论
 
@@ -116,3 +120,9 @@ HashInstaller
 - HashUpdate 已纳入正式架构；HashWelcome、HashDesktop 保留为正式规划模块。
 - 不创建任何新目录，不新增 crate。后续模块按 §3 的时机创建。
 - 模块职责、依赖方向和边界按 §4、§5 固定；如与后续实现冲突，先提方案再修改。
+
+## 8. FIX-T1.1-03 修订记录
+
+- HashLogin 启动顺序：HashLogin 是 greetd 的图形 greeter，在用户会话之前运行，不是 HashWM 的 layer-shell 客户端；登录图形环境采用独立 Wayland compositor 或其他合理实现，方案待 Phase 3 原型验证。HashShell、HashDesktop 才是用户会话中 HashWM 的客户端。
+- HashTheme 定位：主题公共 API、设计令牌与数据模型，不是 Wayland 协议；HashWM 与 HashShell 的窗口状态通信走标准 Wayland 协议或经评审的 IPC。
+- layer-shell 协议：明确为 `wlr-layer-shell-unstable-v1`，HashWM 经 Smithay `wlr_layer` 模块实现，HashShell/HashDesktop 为客户端；Smithay 支持已在文档/源码层面核实，HashWM 实际集成待 Phase 3 验证。

@@ -1,6 +1,6 @@
 # HashOS Architecture Design v1.0
 
-状态：v1.1（2027-01-01），已按负责人 T0 验收指令完成 GAP 修订（运行模式、HashLogin/greetd/PAM 职责边界）。
+状态：v1.2（2027-01-01），已完成 T0 GAP 修订与 PR #2 审查修订（登录会话顺序、HashTheme 定位、layer-shell 协议边界）。
 
 ## 1. 定位
 
@@ -48,6 +48,7 @@ HashOS 不重新发明 Linux 基础设施。自主开发的目标是桌面与体
 - Mesa 提供 OpenGL/Vulkan 驱动，llvmpipe 软件渲染保证无 GPU 机器可用。
 - PipeWire 统一音频/视频。
 - udev + logind 处理设备与会话。
+- 桌面壳层协议：HashWM 经 Smithay 的 `wlr_layer` 模块实现 `wlr-layer-shell-unstable-v1`；HashShell、HashDesktop 是用户会话中 HashWM 的 layer-shell 客户端。HashLogin 登录阶段不依赖用户会话 HashWM（见 §12）。
 
 HashWM 不是 GNOME/KDE 的 fork，是独立 Smithay compositor；不允许"改主题后称为自主桌面"。
 
@@ -60,10 +61,10 @@ HashWM 不是 GNOME/KDE 的 fork，是独立 Smithay compositor；不允许"改�
 | HashSettings | 系统设置 | Rust |
 | HashStore | 应用商店（DEB/Flatpak/AppImage 聚合） | Rust |
 | HashTerminal | 终端 | Rust |
-| HashLogin | greetd 的图形 greeter（登录/锁屏界面） | Rust |
+| HashLogin | greetd 的图形 greeter（登录/锁屏界面；登录阶段运行于独立图形环境，不是用户会话 HashWM 的客户端） | Rust |
 | HashWelcome | 首次启动向导（语言/网络/镜像源/用户） | Rust |
 | HashDesktop | 桌面图标与小组件层（HashWM 的 layer-shell 客户端；打开目录经标准系统接口） | Rust |
-| HashTheme | 设计令牌、主题文件格式、运行时切换 | Rust（核心）+ 数据文件 |
+| HashTheme | 设计令牌、主题数据模型、公共 API 与运行时切换（不是 Wayland 协议） | Rust（核心）+ 数据文件 |
 | HashInstaller | 安装程序（Live 环境下运行） | Rust |
 | HashUpdate | APT 更新前端（更新检查、信息展示、执行更新与必要权限请求；使用 Debian APT/dpkg，不自建包管理器） | Rust |
 
@@ -168,5 +169,12 @@ HashOS 提供两种运行模式，由用户在设置中手动切换；首次启�
 流程：`greetd` 启动 `HashLogin`（greeter）→ 用户提交凭据 → `greetd` 调 PAM 校验 → 成功后 `greetd` 以该用户启动 `hash-session.target`（HashWM → HashShell）。
 
 - HashLogin 退出后 greetd 重新拉起 greeter，支持注销与切换用户。
-- 锁屏复用 HashLogin 的界面代码，由会话内锁屏服务触发；登录与锁屏是同一套组件。
+- 锁屏复用 HashLogin 的界面组件代码，在用户会话内由 HashShell 的 layer-shell 锁屏层触发并呈现。
 - 该边界为已确认架构，不再在 greetd 与自研显示管理器之间二选一。
+
+### HashLogin 的运行顺序与图形环境
+
+- HashLogin 由 greetd 在用户会话启动之前拉起，运行在 greetd 提供的 greeter 图形环境中。
+- HashLogin 不是用户会话中 HashWM 的客户端，不得假设可以连接尚未启动的 HashWM，也不得依赖用户会话 compositor。
+- HashShell、HashDesktop 才是用户会话中 HashWM 的 layer-shell 客户端。
+- 登录图形环境采用独立 Wayland compositor 还是其他合理实现（例如专用最小 compositor），尚未验证定案，标记为 Phase 3 原型待验证项；不得将未经验证的方案写成已确定。
