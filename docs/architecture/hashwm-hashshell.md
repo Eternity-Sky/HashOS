@@ -87,7 +87,8 @@ hash-shell/
 
 ## 4. HashDesktop
 
-- 桌面层（background layer）的图标与小组件容器，同为 layer-shell 客户端。
+- 桌面层（background layer）的图标与小组件容器，作为 HashWM 提供的 layer-shell 协议客户端运行。
+- 打开目录使用标准系统接口（xdg-open、URI 处理或相应 D-Bus 接口），不链接 HashFiles 私有代码或内部 API。
 - 图标按 .desktop 文件 + 用户配置；支持拖拽排序、右键菜单、双击启动。
 - 小组件：时钟/天气/系统监视（Phase 4+，v1.0 仅图标+壁纸）。
 

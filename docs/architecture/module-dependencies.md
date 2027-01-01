@@ -41,7 +41,7 @@ Debian Stable 基础
 |---|---|
 | HashTheme | 无（最底层；所有 UI 组件依赖它的设计令牌） |
 | HashShell | HashTheme；D-Bus（NetworkManager/PipeWire 状态）；可选 XDG portals |
-| HashDesktop | HashTheme；HashWM 桌面层协议；HashFiles（打开目录） |
+| HashDesktop | HashTheme；Wayland layer-shell（由 HashWM 提供协议）；打开目录使用标准系统接口（xdg-open、URI 处理或相应 D-Bus 接口）。不链接 HashFiles 私有代码或内部 API |
 | HashFiles | HashTheme；xdg-desktop-portal（文件选择器对接）；D-Bus trash |
 | HashSettings | HashTheme；各 D-Bus 服务（NM/Power/PipeWire）；polkit |
 | HashStore | HashTheme；Flatpak D-Bus API；apt/dpkg（DEB 源）；AppImage 元数据解析 |
@@ -56,10 +56,12 @@ Debian Stable 基础
 
 - **HashTheme 与 UI 框架解耦**：UI 用 iced/slint/自研均可，主题是数据 + API。
 - **HashShell 与 HashWM 解耦**：Shell 是 layer-shell 客户端，理论上可被其他 compositor 复用（便于测试）。
+- **HashWM 与 layer-shell 客户端**：HashWM 提供 Wayland layer-shell 协议支持；HashShell、HashDesktop、HashLogin 均作为标准 layer-shell/Wayland 客户端运行，不链接 compositor 私有实现。
+- **HashDesktop 与 HashFiles 解耦**：HashDesktop 不链接 HashFiles 的私有代码或内部 API；打开目录通过 xdg-open、URI 处理或适当的 D-Bus 接口等标准系统机制完成。
 - **HashStore 与包管理解耦**：Flatpak/DEB/AppImage 各自 adapter，统一列表模型。
 - **HashUpdate 与包管理解耦**：HashUpdate 只是 APT 更新前端，负责更新检查、更新信息展示、更新操作与必要的权限请求；使用 Debian 的 APT/dpkg 体系，不自建包管理器，不绕过系统包管理机制，也不是底层包管理服务。
 - **HashInstaller 只在 Live 环境运行**，不进入日常会话依赖图。
 
 ## 循环依赖检查
 
-当前设计无循环依赖：HashTheme 为叶子被依赖方；HashWM 不依赖任何 Hash 应用；HashShell 仅依赖系统服务与 HashTheme。
+当前设计无循环依赖：HashTheme 为叶子被依赖方；HashWM 不依赖任何 Hash 应用；HashShell 仅依赖系统服务与 HashTheme。所有应用之间均不直接链接彼此私有代码，跨应用交互只走标准系统接口（D-Bus、xdg-open/URI 处理、Wayland 协议）。

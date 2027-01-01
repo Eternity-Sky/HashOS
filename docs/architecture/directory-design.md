@@ -75,3 +75,4 @@ HashOS/
 - 版本统一走 git tag + `debian/changelog`；CI 负责生成 `.deb`、`Packages.gz`、`Release`。
 - 文档与报告必须入库，报告存 `docs/reports/YYYY-MM-DD-<task>.md`。
 - 构建产物一律不入库；仅存 manifest 与测试结果摘要。
+- 应用之间不直接链接彼此私有代码；HashDesktop 作为 HashWM 提供的 layer-shell 协议客户端运行，打开目录使用 xdg-open、URI 处理或相应 D-Bus 接口，不链接 HashFiles 私有代码或内部 API。

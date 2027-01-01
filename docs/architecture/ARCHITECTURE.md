@@ -62,12 +62,14 @@ HashWM 不是 GNOME/KDE 的 fork，是独立 Smithay compositor；不允许"改�
 | HashTerminal | 终端 | Rust |
 | HashLogin | greetd 的图形 greeter（登录/锁屏界面） | Rust |
 | HashWelcome | 首次启动向导（语言/网络/镜像源/用户） | Rust |
-| HashDesktop | 桌面图标与小组件层 | Rust |
+| HashDesktop | 桌面图标与小组件层（HashWM 的 layer-shell 客户端；打开目录经标准系统接口） | Rust |
 | HashTheme | 设计令牌、主题文件格式、运行时切换 | Rust（核心）+ 数据文件 |
 | HashInstaller | 安装程序（Live 环境下运行） | Rust |
 | HashUpdate | APT 更新前端（更新检查、信息展示、执行更新与必要权限请求；使用 Debian APT/dpkg，不自建包管理器） | Rust |
 
 所有应用共享 HashTheme 的设计令牌，禁止各自定义色彩/字体/圆角。
+
+应用之间不直接链接彼此的私有代码。跨进程交互只走标准系统接口：HashWM 提供 Wayland layer-shell 协议，HashDesktop 作为 layer-shell 客户端运行；HashDesktop 打开目录使用 xdg-open、URI 处理或相应的 D-Bus 接口，不依赖 HashFiles 私有代码或内部 API。
 
 ## 5. 会话与启动
 
