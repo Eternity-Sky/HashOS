@@ -26,16 +26,16 @@
 
 | 编号 | 修订内容 | 涉及文件 | 状态 |
 |---|---|---|---|
-| GAP-1 | 新增 §11“运行模式：标准模式与轻量模式”：给出两种模式在动画、阴影、半透明、合成重绘、过渡效果上的差异；明确共同约束——共享同一套 HashTheme 设计语言、轻量模式只减少动画/阴影/非必要效果、不改变布局与交互逻辑、不能退化成过时桌面、模式以主题令牌表达且可实时切换；hashwm-hashshell.md 增加模式令牌说明 | `docs/architecture/ARCHITECTURE.md`、`docs/architecture/hashwm-hashshell.md` | 已完成 |
+| GAP-1 | 新增 §11“运行模式：标准模式与轻量模式”：给出两种模式在动画、阴影、半透明、合成重绘、过渡效果上的差异；明确共同约束——共享同一套 HashTheme 设计语言、轻量模式只减少动画/阴影/非必要效果、不改变布局与交互逻辑、不能退化成过时桌面、模式以主题令牌表达且可实时切换；hashwm-hashshell.md 增加模式令牌说明。后续按 FIX-T0-02 补充硬件模式推荐策略 | `docs/architecture/ARCHITECTURE.md`、`docs/architecture/hashwm-hashshell.md` | 已完成 |
 | GAP-2 | 删除“GPG 私钥存 GitHub Secrets / CI secret 中的私钥”的旧描述；改为普通 CI 不接触长期签名私钥、不签名，正式发布在隔离签名环境离线签名 | `docs/architecture/phase1-plan.md`、`docs/architecture/debian-build.md` | 已完成 |
 | GAP-3 | README 更新为真实阶段（Phase 1，T1.2 待批准）、开发分支、许可证、关键决策和完整文档索引 | `README.md` | 已完成 |
 | GAP-4 | 新增 GPL-3.0-or-later 许可证文本（来自 SPDX 官方文本，共 232 行）；核对 `rust/Cargo.toml` 的 `license = "GPL-3.0-or-later"`，crate 通过 `license.workspace = true` 继承，声明与实际一致 | `LICENSE`（新增）、`README.md` | 已完成 |
 | GAP-5 | `rust-toolchain.toml` 的 channel 由 `stable` 改为 `1.101.0`；`ci.yml` 的 Rust 安装步骤由 `dtolnay/rust-toolchain@stable` 改为 `@1.101.0` | `rust-toolchain.toml`、`.github/workflows/ci.yml` | 已完成 |
 | GAP-6 | 新增 §12“显示管理职责边界：HashLogin / greetd / PAM”：greetd 管终端、会话与 PAM 调用；HashLogin 只做 greetd 图形 greeter（登录/锁屏界面），通过 greetd IPC 提交凭据；PAM 负责凭据校验与会话准备；同步更新桌面应用表、会话启动序列与锁屏描述 | `docs/architecture/ARCHITECTURE.md`、`docs/architecture/hashwm-hashshell.md`、`docs/architecture/technical-selection.md` | 已完成 |
 | GAP-7 | 在 `docs/development.md` 写入“分支与合并规则”：main 只通过 PR 合入、禁止强推/删除、PR 需写任务编号与测试结果、过渡期先验证 PR/CI 再启用保护、单维护者阶段审批数设为 0；并在 PR 流程与 CI 实际验证后配置了 main 分支保护 | `docs/development.md`、GitHub 分支保护设置 | 已完成 |
-| GAP-8 | 技术选型中 GUI 工具集与 HashFiles 改为“待验证项”；新增“待验证 UI 框架”表，保留 iced、Slint、egui（对照）和自研方案，列出待验证项与评估门槛，明确不提前选定 | `docs/architecture/technical-selection.md` | 已完成 |
+| GAP-8 | 技术选型中 GUI 工具集与 HashFiles 改为“待验证项”；新增“待验证 UI 框架”表，保留 iced、Slint、egui（对照）和自研方案，列出待验证项与评估门槛，明确不提前选定 | `docs/architecture/technical-selection.md` | 文档整理已完成，技术决策延期至 Phase 3 原型验证（按 FIX-T0-01 修正状态表述） |
 
-另外同步更新了 `docs/requirements/requirements-master.md`：REQ-LITE-006、REQ-BUILD-008 的状态说明改为已解决，GAP-1 至 GAP-8 处理结果表更新为“已解决”。
+另外同步更新了 `docs/requirements/requirements-master.md`：REQ-LITE-006、REQ-BUILD-008 的状态说明更新为已解决；GAP-1 至 GAP-7 标为已解决，GAP-8 仅标为文档整理完成、技术决策延期至 Phase 3 原型验证（FIX-T0-01 修正）。
 
 ## 4. 新增和修改文件
 
@@ -99,3 +99,28 @@
 4. HashLogin 的实际交互细节、锁屏与 greetd 之间的会话内集成方式，仍需 Phase 3 原型验证。
 5. 未进入 T1（T1.2 等任务等待负责人进一步批准）。
 6. 本地仓库提交作者使用全局 git 配置 `John Doe <johndoe@example.com>`；如需改为真实作者信息，请在后续提交前告知。
+
+## 10. FIX-T0-01 / FIX-T0-02 合并前最终文档校正
+
+提交：`f353144`（位于 `reboot/v1.0`，已推送到 PR #1，未合并）。
+
+**FIX-T0-01（GAP-8 与 REQ-APP-005 状态修正）**
+
+- `docs/requirements/requirements-master.md` 中 GAP-8 的处理结果改为：“文档整理已完成，技术决策延期至 Phase 3 原型验证。候选包括 iced、Slint、egui 和自研方案；technical-selection.md 已列为待验证项，未选定”，不再表述为已完成技术选型。
+- REQ-APP-005 改为：HashLogin 是 greetd 的图形 greeter，架构关系按 ARCHITECTURE.md §12 执行并已确定；实际交互、锁屏集成与实现细节待 Phase 3 原型验证。删除了“与 greetd 的关系待原型评估”“实现路径待批准”的旧状态。
+- 同步检查全文：`technical-selection.md` 的“待验证 UI 框架（GAP-8，尚未选定）”与本状态一致；本报告第 3 节 GAP-8 行与说明同步更新，无互相矛盾描述。
+
+**FIX-T0-02（ARCHITECTURE §11 硬件模式推荐策略）**
+
+新增“硬件模式推荐策略”小节，包含 7 条原则：评估可用内存；评估 GPU 与驱动能力；评估是否使用软件渲染；根据实际设备情况推荐标准模式或轻量模式；用户始终可以手动覆盖推荐，手动选择后不再被自动推荐覆盖；不写死未经实测的硬件阈值（阈值须来自 Phase 2/6 实测并记录测量环境）；推荐不意味着自动关闭用户功能。另写明推荐逻辑属于 HashSettings 与会话启动层、经 HashTheme 模式令牌生效，检测失败或信息不足时不给出推荐。
+
+- `docs/requirements/requirements-master.md` 的 GAP-1 处理结果已同步补充硬件模式推荐策略；REQ-LITE-007 验收标准补充“用户可手动覆盖、不写死未经实测阈值、推荐不自动关闭功能”。
+- 未改变已批准的核心架构。
+
+**检查与验证**
+
+- 修改文件：`docs/architecture/ARCHITECTURE.md`、`docs/requirements/requirements-master.md`（仅文档）。
+- 本地 Rust 检查（`rust/`，固定工具链 1.101.0）：`cargo fmt --all -- --check` 通过；`cargo clippy --workspace --all-targets -- -D warnings` 通过；`cargo test --workspace` 6 passed / 0 failed。
+- PR #1 对提交 `f353144` 的 CI 检查 `fmt / clippy / test`：**completed / success**。
+- 本报告的更新提交会再次触发 PR CI，结果以交付消息中的实际运行记录为准。
+- PR #1 仍未合并，等待负责人批准；未进入 T1。
