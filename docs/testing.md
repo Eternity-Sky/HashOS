@@ -22,12 +22,11 @@
 - 放在 `rust/<crate>/tests/<topic>.rs`，只使用 crate 的公开 API。
 - 每个测试使用独立临时目录，避免并发冲突。
 
-## 当前基线（本机实测）
+## 当前基线（实测）
 
-- `cargo test --workspace --locked`：23 passed / 0 failed
-  - `hash-core` 单元测试 12 项，集成测试 2 项
-  - `hash-theme` 单元测试 9 项
-- CI 会分别在 ubuntu-latest（1.101.0）和 `debian:trixie` 容器（发行版工具链）复跑，结果以对应 workflow 为准。
+- 本机 Windows + CI `debian:trixie`（rustc/cargo 1.85.1）：`cargo test --workspace --locked` 均为 23 passed / 0 failed（`hash-core` 单元 12 + 集成 2，`hash-theme` 单元 9）。
+- CI ubuntu-latest（1.101.0）基线：干净 release 构建 10.54 s，探针 529 KiB，启动中位数 3 ms，峰值 RSS 2,292 KiB，workspace 2 / 第三方 20（`ci` run `53131494971`，sha `6b77217`）。
+- 详细数据与限制见 `docs/reports/2027-01-01-T1.2.md`。
 
 ## 性能基线测量
 

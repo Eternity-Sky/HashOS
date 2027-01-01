@@ -54,7 +54,7 @@ for crate in proto-iced proto-slint proto-egui; do
         else
             code=$?
             if [ "$code" -eq 124 ]; then
-                SMOKE="window_alive_at_5s_timeout"
+                SMOKE="window_alive_at_15s_timeout"
             else
                 SMOKE="failed_exit_$code"
             fi
@@ -78,5 +78,6 @@ done
     echo "- \`--probe\` only maps HashTheme tokens without opening a window; it is a process/theme baseline, not GUI startup."
     echo "- \`build_seconds\` removes only that crate's binary; dependency crates stay cached in \`target/release/deps\` after the first crate, so later crates only relink themselves."
     echo "- GUI smoke runs under xvfb (X11) with a 15 s timeout; exit 124 means the window stayed alive for 15 s."
+    echo "- Dep entries = unique lines from \`cargo tree -p <crate> -e normal --prefix none\` (includes the workspace crate itself)."
     echo "- Not measured here: interactive GUI startup latency, idle RAM/CPU in a live GUI session, Wayland session rendering, DPI scaling, low-end GPU and software rendering, CJK font glyph coverage."
 } | tee "$OUT_DIR/prototypes.md"

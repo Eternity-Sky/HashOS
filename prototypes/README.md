@@ -41,4 +41,14 @@ bash prototypes/bench.sh build-logs/prototypes
 
 ## 测量结果与结论
 
-实际测量数据与选型建议见开发报告 `docs/reports/2027-01-01-T1.2.md`；CI 结果见 `ui-prototypes` 工作流 artifact `ui-prototypes-<sha>`。
+CI Linux（ubuntu-latest，rustc 1.101.0，提交 `6b77217`，run `53131494967`）实测：
+
+| 框架 | 构建 (s) | 二进制 (bytes) | 依赖条目 | --probe 中位数 (ms) | xvfb 冒烟 |
+|---|---|---|---|---|---|
+| iced | 47.34 | 7,855,536 | 339 | 4 | 窗口存活到 15s 超时 |
+| Slint | 73.44 | 14,038,632 | 459 | 4 | 窗口存活到 15s 超时 |
+| egui | 30.84 | 7,563,184 | 297 | 3 | 窗口存活到 15s 超时 |
+
+本机 Windows（构建时间含首次依赖编译，仅供对照）：iced 181.4 s / 7,324,160 bytes；Slint 184.8 s / 9,701,376 bytes；egui 71.3 s / 3,896,320 bytes；xvfb 不可用（not_run）。
+
+选型建议与限制见开发报告 `docs/reports/2027-01-01-T1.2.md` §4；CI artifact 为 `ui-prototypes-<sha>`。
