@@ -22,10 +22,6 @@ mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 cd "$REPO_ROOT/prototypes"
 
-cargo tree -p proto-iced -e normal --prefix none 2>/dev/null | sort -u | wc -l > "$OUT_DIR/deps-iced.txt"
-cargo tree -p proto-slint -e normal --prefix none 2>/dev/null | sort -u | wc -l > "$OUT_DIR/deps-slint.txt"
-cargo tree -p proto-egui -e normal --prefix none 2>/dev/null | sort -u | wc -l > "$OUT_DIR/deps-egui.txt"
-
 RESULTS="$OUT_DIR/prototypes.csv"
 echo "framework,build_seconds,binary_bytes,deps_entries,probe_median_ms,gui_smoke" > "$RESULTS"
 
@@ -41,6 +37,7 @@ for crate in proto-iced proto-slint proto-egui; do
     SECS=$(awk -v s="$S" -v e="$E" 'BEGIN { printf "%.2f", e - s }')
     BIN="target/release/$crate"
     BYTES=$(stat -c '%s' "$BIN" 2>/dev/null || stat -f '%z' "$BIN" 2>/dev/null || echo 0)
+    cargo tree -p "$crate" -e normal --prefix none 2>/dev/null | sort -u > "$OUT_DIR/deps-$name.txt"
     DEPS=$(wc -l < "$OUT_DIR/deps-$name.txt" | tr -d ' ')
 
     : > "$OUT_DIR/startup-$name-ms.txt"

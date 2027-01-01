@@ -16,6 +16,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LOG_DIR="${1:-$REPO_ROOT/build-logs}"
 mkdir -p "$LOG_DIR"
+LOG_DIR="$(cd "$LOG_DIR" && pwd)"
 
 OS_LOG="$LOG_DIR/debian-env.log"
 exec > >(tee -a "$OS_LOG") 2>&1
