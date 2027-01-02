@@ -109,6 +109,17 @@ fn wait_file_contains(path: &Path, needle: &str, timeout: Duration) -> String {
     );
 }
 
+fn wait_file(path: &Path, timeout: Duration) {
+    let start = Instant::now();
+    while start.elapsed() < timeout {
+        if path.exists() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("file not created: {}", path.display());
+}
+
 fn parse_ppm(path: &Path) -> (usize, usize, Vec<u8>) {
     let data = std::fs::read(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     assert!(data.starts_with(b"P6"));
@@ -336,7 +347,7 @@ fn window_lifecycle_focus_keyboard_move_and_close() {
     // Screenshot: window 2 color (0xcc5533) appears at its center, background elsewhere.
     let shot = h.dir.join("shot.ppm");
     send_control(&h.control, &format!("screenshot {}", shot.display()));
-    assert!(shot.exists());
+    wait_file(&shot, Duration::from_secs(5));
     let (pw, ph, rgb) = parse_ppm(&shot);
     assert_eq!((pw, ph), (1024, 768));
     let px = pixel(&rgb, pw, 300, 270);
@@ -430,6 +441,8 @@ fn layer_shell_layers_anchors_exclusive_zone_and_rendering() {
             "test-overlay",
             "--anchor",
             "fill",
+            "--exclusive",
+            "-1",
             "--color",
             "708090",
         ],
@@ -463,6 +476,7 @@ fn layer_shell_layers_anchors_exclusive_zone_and_rendering() {
     // Overlay is topmost: its color covers the panel area.
     let shot = h.dir.join("shot1.ppm");
     send_control(&h.control, &format!("screenshot {}", shot.display()));
+    wait_file(&shot, Duration::from_secs(5));
     let (w, _, rgb) = parse_ppm(&shot);
     assert_eq!(pixel(&rgb, w, 640, 16), [0x70, 0x80, 0x90]);
     assert_eq!(pixel(&rgb, w, 640, 500), [0x70, 0x80, 0x90]);
@@ -513,6 +527,7 @@ fn layer_shell_destroy_updates_status() {
 
     let shot = h.dir.join("shot.ppm");
     send_control(&h.control, &format!("screenshot {}", shot.display()));
+    wait_file(&shot, Duration::from_secs(5));
     let (w, _, rgb) = parse_ppm(&shot);
     assert_eq!(pixel(&rgb, w, 512, 320), [0x11, 0x22, 0x33]);
     drop(bg);
