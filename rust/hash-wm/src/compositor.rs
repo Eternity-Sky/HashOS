@@ -670,6 +670,11 @@ impl HashWm {
                 }
                 Some(None) => {}
                 None => {
+                    eprintln!(
+                        "POINTER BUTTON: location={:?} element_under={}",
+                        location,
+                        self.space.element_under(location).is_some()
+                    );
                     if let Some((window, _)) = self
                         .space
                         .element_under(location)
