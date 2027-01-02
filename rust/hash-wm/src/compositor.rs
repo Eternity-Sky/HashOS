@@ -894,6 +894,13 @@ impl CompositorHandler for HashWm {
             found
         };
         if let Some(layer) = layer_match {
+            let bbox = layer.bbox();
+            eprintln!(
+                "LAYER COMMIT: namespace={} bbox={}x{}",
+                layer.namespace(),
+                bbox.size.w,
+                bbox.size.h
+            );
             let initial_configure_sent = with_states(layer.wl_surface(), |states| {
                 states
                     .data_map
