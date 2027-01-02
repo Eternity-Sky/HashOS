@@ -257,19 +257,6 @@ impl HashWm {
             let mut map = layer_map_for_output(&self.output);
             map.cleanup();
             map.arrange();
-            // Ensure background layer has the correct size when anchor is all
-            // and no size has been set yet (initial configure).
-            if let Some(layer) = map.layers().find(|l| l.layer() == WlrLayer::Background) {
-                layer.layer_surface().with_pending_state(|state| {
-                    if state.size.w == 0
-                        && state.size.h == 0
-                        && state.anchor.anchored_horizontally()
-                        && state.anchor.anchored_vertically()
-                    {
-                        state.size = Some(Size::from(self.output_size));
-                    }
-                });
-            }
         }
 
         let output = self.output.clone();
@@ -916,17 +903,6 @@ impl CompositorHandler for HashWm {
             });
             let mut map = layer_map_for_output(&self.output);
             map.arrange();
-            if layer.layer() == WlrLayer::Background {
-                layer.layer_surface().with_pending_state(|state| {
-                    if state.size.w == 0
-                        && state.size.h == 0
-                        && state.anchor.anchored_horizontally()
-                        && state.anchor.anchored_vertically()
-                    {
-                        state.size = Some(Size::from(self.output_size));
-                    }
-                });
-            }
             drop(map);
             if !initial_configure_sent {
                 layer.layer_surface().send_configure();
