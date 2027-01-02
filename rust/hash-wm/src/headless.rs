@@ -27,7 +27,7 @@ pub struct HeadlessOptions {
 
 /// Run the compositor with the headless backend until asked to quit.
 pub fn run_headless(
-    mut display: Display<HashWm>,
+    display: Display<HashWm>,
     opts: HeadlessOptions,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut event_loop: EventLoop<CalloopData> = EventLoop::try_new()?;

@@ -7,7 +7,7 @@
 
 use crate::compositor::CalloopData;
 use smithay::reexports::calloop::{
-    channel::{channel, ChannelEvent},
+    channel::{channel, Event as ChannelEvent},
     LoopHandle,
 };
 use std::io::{BufRead, BufReader};

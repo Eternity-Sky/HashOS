@@ -10,8 +10,8 @@ use smithay::{
         allocator::Fourcc,
         input::{ButtonState, KeyState},
         renderer::{
-            damage::OutputDamageTracker, element::WaylandSurfaceRenderElement,
-            pixman::PixmanRenderer, Bind, Offscreen, Renderer,
+            damage::OutputDamageTracker, element::surface::WaylandSurfaceRenderElement,
+            pixman::PixmanRenderer, utils::on_commit_buffer_handler, Bind, Offscreen,
         },
     },
     desktop::{
@@ -19,11 +19,8 @@ use smithay::{
         PopupKind, PopupManager, Space, Window, WindowSurfaceType,
     },
     input::{
-        keyboard::{FilterResult, XkbConfig},
-        pointer::{
-            ButtonEvent, CursorImageStatus, Focus, GrabStartData as PointerGrabStartData,
-            MotionEvent,
-        },
+        keyboard::{keysyms, FilterResult, XkbConfig},
+        pointer::{ButtonEvent, CursorImageStatus, Focus, MotionEvent},
         Seat, SeatHandler, SeatState,
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
@@ -37,12 +34,12 @@ use smithay::{
             Client, DisplayHandle, Resource,
         },
     },
-    utils::{Logical, Point, Rectangle, Serial, Size, Transform, SERIAL_COUNTER},
+    utils::{IsAlive, Logical, Point, Rectangle, Serial, Size, Transform, SERIAL_COUNTER},
     wayland::{
         buffer::BufferHandler,
         compositor::{
-            get_parent, is_sync_subsurface, on_commit_buffer_handler, with_states,
-            CompositorClientState, CompositorHandler, CompositorState,
+            get_parent, is_sync_subsurface, with_states, CompositorClientState, CompositorHandler,
+            CompositorState,
         },
         output::OutputManagerState,
         selection::{
@@ -735,7 +732,6 @@ impl HashWm {
     }
 
     fn shortcut_for_sym(&self, sym: u32) -> Option<Shortcut> {
-        let keysyms = smithay::input::keyboard::keysyms;
         match sym {
             s if s == keysyms::KEY_q || s == keysyms::KEY_Q => Some(Shortcut::Close),
             s if s == keysyms::KEY_Tab || s == keysyms::KEY_ISO_Left_Tab => {
@@ -1036,7 +1032,8 @@ impl XdgShellHandler for HashWm {
             return;
         };
         if let Some((focus, _)) = start_data.focus.as_ref() {
-            if !focus.id().same_client_as(&wl_surface.id()) {
+            let focus_surface: &WlSurface = focus;
+            if !focus_surface.id().same_client_as(&wl_surface.id()) {
                 return;
             }
         }
@@ -1130,7 +1127,7 @@ impl WlrLayerShellHandler for HashWm {
         namespace: String,
     ) {
         if let Some(wl_output) = output {
-            if let Ok(out) = smithay::output::Output::from_resource(&wl_output) {
+            if let Some(out) = smithay::output::Output::from_resource(&wl_output) {
                 if out != self.output {
                     log::warn!(
                         "layer surface {} requested unknown output; using primary output",

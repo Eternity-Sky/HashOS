@@ -9,7 +9,7 @@ use crate::config::WmConfig;
 use smithay::{
     backend::{
         drm::{
-            device::DrmDeviceNotifier, DrmDevice, DrmDeviceFd, DrmEvent, DrmSurface, PlaneConfig,
+            DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmEvent, DrmSurface, PlaneConfig,
             PlaneState,
         },
         input::{
@@ -24,6 +24,7 @@ use smithay::{
         calloop::{generic::Generic, EventLoop, Interest, Mode, PostAction},
         drm::{
             self,
+            buffer::Buffer as _,
             buffer::DrmFourcc,
             control::{connector, crtc, framebuffer, Device as DrmControlDevice},
         },
@@ -85,7 +86,9 @@ impl DrmPresent {
         }
 
         let plane_config = PlaneConfig {
-            src: Rectangle::<f64, BufferCoords>::from_size((width as i32, height as i32).into()),
+            src: Rectangle::<f64, BufferCoords>::from_size(
+                Size::from((width as i32, height as i32)).to_f64(),
+            ),
             dst: Rectangle::<i32, Physical>::from_size((w as i32, h as i32).into()),
             transform: Transform::Normal,
             alpha: 1.0,
@@ -141,7 +144,7 @@ fn find_output(
 
 /// Run the compositor with the DRM/KMS backend until asked to quit.
 pub fn run_drm(
-    mut display: Display<HashWm>,
+    display: Display<HashWm>,
     opts: DrmOptions,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (mut session, session_notifier) = LibSeatSession::new()?;
