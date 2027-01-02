@@ -20,7 +20,6 @@ path = "src/bin/hashos-test-client.rs"
 
 [dependencies]
 hash-core.workspace = true
-hash-theme.workspace = true
 smithay.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -28,8 +27,6 @@ thiserror.workspace = true
 toml.workspace = true
 log.workspace = true
 libc.workspace = true
-
-[dev-dependencies]
 wayland-client.workspace = true
 wayland-protocols.workspace = true
 wayland-protocols-wlr.workspace = true

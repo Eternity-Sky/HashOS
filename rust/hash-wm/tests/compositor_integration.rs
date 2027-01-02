@@ -2,7 +2,7 @@
 //! real Wayland clients (hashos-test-client), and inspect status/screenshots.
 
 use hash_wm::status::StatusSnapshot;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -36,10 +36,6 @@ impl ChildGuard {
         cmd.stdout(Stdio::null()).stderr(Stdio::piped());
         let child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {label}: {e}"));
         ChildGuard(child)
-    }
-
-    fn id(&self) -> u32 {
-        self.0.id()
     }
 
     fn try_wait_exit(&mut self) -> Option<std::process::ExitStatus> {
