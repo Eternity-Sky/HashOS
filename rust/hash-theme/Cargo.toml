@@ -2,6 +2,7 @@
 name = "hash-theme"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "HashOS design token system: colors, spacing, radii, motion and theme data model"

@@ -25,7 +25,9 @@ docker run --rm -v "$PWD":/src -w /src hashos-debian13 bash build/debian/verify-
 
 ## 说明与限制
 
+- `RUST_TOOLCHAIN` 默认 `1.101.0`，可通过 `HASH_RUST_TOOLCHAIN` 覆盖；脚本会校验实际 `rustc --version` 与固定版本一致，否则失败。
+
 - 脚本强制检查 `/etc/os-release` 为 Debian 13 Trixie，否则失败。
-- Debian 的 `cargo` 是发行版工具链（不是 rustup 1.101.0）；`rust-toolchain.toml` 只影响 rustup，因此脚本用发行版 `cargo`/`rustc` 验证可编译性，CI 主工作流仍用固定版本 1.101.0。
+- Debian 13 自带的 `cargo`/`rustc` 是发行版工具链（1.85.1），低于依赖要求的 Rust 1.86（`calloop 0.14.5`、`wayland-protocols 0.32.13`）。因此 `verify-env.sh` 通过 rustup 安装并使用固定的 `1.101.0` 工具链（与 `rust-toolchain.toml`、CI 和 ISO 构建一致），不再使用发行版 `cargo`/`rustc`。
 - CI 容器没有 systemd PID 1；脚本只验证 systemd/D-Bus 软件包可安装、版本可查，不验证服务启动。真实 systemd 会话验证属于后续 live/VM 阶段，未在本轮实测。
 - live-build 接入方式：`verify-env.sh` 的包清单 `BASE_PACKAGES` 与日志/清单格式可直接作为后续 live-build 的 `package-lists/` 与 hook 输入；本轮不生成 ISO，仅准备可重复的环境构建脚本。

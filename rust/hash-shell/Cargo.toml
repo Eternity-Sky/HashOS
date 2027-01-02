@@ -2,6 +2,7 @@
 name = "hash-shell"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "HashShell: HashOS desktop shell (panel, background, launcher, status) for HashWM"

@@ -695,9 +695,13 @@ impl Dispatch<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1, LayerRole> for ShellUi 
                     LayerRole::Overlay => state.redraw_overlay(qh),
                 }
             }
-            zwlr_layer_surface_v1::Event::Closed if *role == LayerRole::Overlay => {
-                state.close_overlay(qh);
-            }
+            zwlr_layer_surface_v1::Event::Closed => match role {
+                LayerRole::Overlay => state.close_overlay(qh),
+                _ => {
+                    log::info!("compositor closed {role:?} layer surface; exiting");
+                    state.running = false;
+                }
+            },
             _ => {}
         }
     }
@@ -842,10 +846,18 @@ pub fn run(opts: ShellOptions) -> Result<(), Box<dyn std::error::Error>> {
         state.fonts.as_ref().map(|f| f.path.clone()),
         state.cjk()
     );
-    event_queue.roundtrip(&mut state)?;
+    if let Err(err) = event_queue.roundtrip(&mut state) {
+        log::info!("compositor connection closed during startup: {err}");
+        state.running = false;
+    }
     state.tick(&qh);
     while state.running {
-        event_queue.roundtrip(&mut state)?;
+        if let Err(err) = event_queue.roundtrip(&mut state) {
+            // HashWM exited or the Wayland connection broke: clean up and exit.
+            log::info!("compositor connection closed: {err}");
+            state.running = false;
+            break;
+        }
         state.tick(&qh);
         state.write_status_if_changed();
         std::thread::sleep(Duration::from_millis(100));

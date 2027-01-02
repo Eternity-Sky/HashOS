@@ -5,6 +5,8 @@ members = ["hash-core", "hash-theme", "hash-wm", "hash-shell"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
+# Minimum supported Rust version: calloop 0.14 and wayland-protocols 0.32 need 1.86.
+rust-version = "1.86"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Eternity-Sky/HashOS"
 

@@ -74,10 +74,11 @@ Phase 1 决策点：live-build 为主；若 live-build 对自定义包源/启动
 
 ## 9. T1.2 已落地的 Debian 13 环境验证
 
-- `build/debian/verify-env.sh`：在 Debian 13 (trixie) 环境中强制校验 `/etc/os-release`，安装基础依赖（构建工具、Debian 发行版 cargo/rustc、systemd、dbus、wayland/xkbcommon/libinput/drm/gbm、EGL/GLES、PipeWire、NetworkManager、Xwayland、fontconfig、Noto CJK、mesa-utils），记录 rustc/cargo/systemd/dbus/wayland 等版本与 `dpkg-query` 完整包清单，然后在 `rust/` 执行 `cargo build --workspace --locked` 与 `cargo test --workspace --locked`。
+- `build/debian/verify-env.sh`：在 Debian 13 (trixie) 环境中强制校验 `/etc/os-release`，安装基础依赖（构建工具、systemd、dbus、wayland/xkbcommon/libinput/drm/gbm、EGL/GLES、PipeWire、NetworkManager、Xwayland、fontconfig、Noto CJK、mesa-utils），通过 rustup 安装固定工具链 `1.101.0`（Debian 13 自带的 rustc 1.85 不能满足依赖要求的 1.86+），记录 rustc/cargo/systemd/dbus/wayland 等版本与 `dpkg-query` 完整包清单，然后在 `rust/` 执行 `cargo build --workspace --examples --locked` 与 `cargo test --workspace --locked`。
 - `.github/workflows/debian-env.yml`：在 `debian:trixie` 容器内运行上述脚本，归档日志、`packages.tsv`、编译/测试日志与 Rust 产物。
 - `build/debian/Dockerfile`：本机可选复现用最小镜像定义。
 - live-build 接入方式：`verify-env.sh` 的包集合与包清单格式可作为后续 live-build `package-lists` 的输入；本轮未生成 ISO，未验证 systemd 服务启动（容器无 PID 1）。真实构建结果以 `debian13-env` 工作流日志为准。
+- T1.4 起工具链统一：`rust-toolchain.toml`、`.github/workflows/ci.yml`、`build/debian/verify-env.sh`、`build/iso/build-iso.sh` 全部使用 rustup 固定的 `1.101.0`；workspace MSRV 统一在 `rust/Cargo.toml` 声明为 `1.86`。
 
 ## 10. T1.3 已落地的首个 live ISO 流水线
 

@@ -5,7 +5,7 @@
 #   1. checks OS release is Debian 13 (trixie)
 #   2. refreshes APT and installs the base dependency set
 #   3. verifies toolchain + systemd/D-Bus/Wayland base packages
-#   4. compiles and tests hash-theme/hash-core with the Debian Rust toolchain
+#   4. installs the pinned rustup toolchain and builds/tests the workspace
 #   5. writes traceable logs and a package manifest to LOG_DIR
 #
 # Usage: build/debian/verify-env.sh [LOG_DIR]
@@ -39,10 +39,11 @@ fi
 cp /etc/os-release "$LOG_DIR/os-release.txt"
 
 # 2. APT base dependencies --------------------------------------------------
+RUST_TOOLCHAIN="${HASH_RUST_TOOLCHAIN:-1.101.0}"
+
 BASE_PACKAGES=(
     build-essential git ca-certificates curl
     pkg-config cmake
-    cargo rustc
     systemd dbus dbus-daemon
     libwayland-dev wayland-protocols
     libxkbcommon-dev libinput-dev libdrm-dev libudev-dev
@@ -84,16 +85,32 @@ if command -v dpkg-query >/dev/null 2>&1; then
     log "package manifest entries: $(wc -l < "$LOG_DIR/packages.tsv")"
 fi
 
-# 4. Build and test workspace with the Debian podman Rust toolchain ----------
+# 4. Build and test workspace with a pinned rustup toolchain ------------------
+# Debian 13 ships rustc 1.85, but calloop 0.14 / wayland-protocols 0.32 need
+# Rust 1.86+. Install the same pinned rustup toolchain used by CI and ISO
+# builds instead of the distribution cargo/rustc.
+log "installing pinned rustup toolchain $RUST_TOOLCHAIN"
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+if ! curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+    sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" \
+        > "$LOG_DIR/rustup-install.log" 2>&1; then
+    log "rustup install failed"
+    cat "$LOG_DIR/rustup-install.log" || true
+    exit 1
+fi
+export PATH="$CARGO_HOME/bin:$PATH"
+log "rust: $(rustc --version)"
+if ! rustc --version | grep -q "rustc $RUST_TOOLCHAIN "; then
+    fail "expected rustc $RUST_TOOLCHAIN, got $(rustc --version)"
+fi
 log "cargo build/test in $REPO_ROOT/rust"
 (
     cd "$REPO_ROOT/rust"
-    # Debian's cargo ignores rust-toolchain.toml; do not let rustup switch.
-    unset RUSTUP_TOOLCHAIN || true
     cargo --version
     cargo build --workspace --examples --locked 2>&1 | tee "$LOG_DIR/cargo-build.log"
     cargo test --workspace --locked 2>&1 | tee "$LOG_DIR/cargo-test.log"
 )
 
-log "hash-theme compiled and tested on Debian 13"
+log "hash-wm/hash-shell/hash-core/hash-theme compiled and tested on Debian 13 with rustc $RUST_TOOLCHAIN"
 log "done $(date -u +%Y-%m-%dT%H:%M:%SZ)"

@@ -2,7 +2,8 @@
 
 ## 环境要求
 
-- Rust 固定版本：`1.101.0`（由根目录 `rust-toolchain.toml` 与 CI 共同锁定，含 rustfmt/clippy）。
+- Rust 固定版本：`1.101.0`（由根目录 `rust-toolchain.toml`、CI、Debian 13 验证脚本和 ISO 构建脚本共同锁定，均使用 rustup 安装，含 rustfmt/clippy）。
+- Rust 最低支持版本（MSRV）：`1.86`，由 `rust/Cargo.toml` 的 `rust-version` 统一声明（`calloop 0.14.5` 与 `wayland-protocols 0.32.13` 要求 1.86+）。Debian 13 自带的 rustc 1.85.1 不能构建本 workspace，必须使用固定的 rustup 工具链。
 - 构建 ISO / chroot / QEMU **一律在 GitHub Actions 中执行**，本地仅做源码编辑与轻量检查（fmt/clippy/test）。
 - 基线：Debian 13 (trixie)，见 `docs/architecture/debian-build.md`。
 - 分支规则见下文“分支与合并规则”。

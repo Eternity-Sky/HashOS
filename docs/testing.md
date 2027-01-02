@@ -24,7 +24,7 @@
 
 ## 当前基线（实测）
 
-- 本机 Windows + CI `debian:trixie`（rustc/cargo 1.85.1）：`cargo test --workspace --locked` 为 35 passed / 0 failed（`hash-core` 单元 14 + 集成 4，`hash-theme` 单元 17；T1.2 审查修复后）。
+- T1.4 起 CI `debian:trixie` 与 ISO 构建通过 rustup 使用固定工具链 `1.101.0`（Debian 13 自带的 rustc 1.85.1 低于依赖要求的 MSRV 1.86，已不再用于构建）。
 - CI ubuntu-latest（1.101.0）基线：干净 release 构建 10.54 s，探针 529 KiB，启动中位数 3 ms，峰值 RSS 2,292 KiB，workspace 2 / 第三方 20（`ci` run `53131494971`，sha `6b77217`）。
 - 详细数据与限制见 `docs/reports/2027-01-01-T1.2.md`。
 

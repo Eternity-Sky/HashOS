@@ -60,16 +60,27 @@ chmod +x "$WORK/auto/config"
 chmod +x "$WORK/config/hooks/normal/*.chroot" 2>/dev/null || true
 
 # 3b. Build HashWM / HashShell release binaries inside the Debian 13 container --
-log "installing Rust toolchain 1.101.0"
-if ! command -v cargo >/dev/null 2>&1; then
-    export RUSTUP_HOME="${RUSTUP_HOME:-/root/.rustup}"
-    export CARGO_HOME="${CARGO_HOME:-/root/.cargo}"
+# Use the same pinned rustup toolchain as CI (Debian 13's rustc 1.85 is too old
+# for calloop 0.14 / wayland-protocols 0.32, which need Rust 1.86+).
+RUST_TOOLCHAIN="${HASH_RUST_TOOLCHAIN:-1.101.0}"
+log "installing Rust toolchain $RUST_TOOLCHAIN"
+export RUSTUP_HOME="${RUSTUP_HOME:-/root/.rustup}"
+export CARGO_HOME="${CARGO_HOME:-/root/.cargo}"
+if ! command -v rustup >/dev/null 2>&1; then
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-        sh -s -- -y --profile minimal --default-toolchain 1.101.0 \
+        sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" \
         > "$OUT_DIR/rustup-install.log" 2>&1 || { log "rustup install failed"; cat "$OUT_DIR/rustup-install.log"; exit 1; }
+else
+    rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+        >> "$OUT_DIR/rustup-install.log" 2>&1 || { log "rustup toolchain install failed"; cat "$OUT_DIR/rustup-install.log"; exit 1; }
 fi
-export PATH="${CARGO_HOME:-/root/.cargo}/bin:$PATH"
+export PATH="$CARGO_HOME/bin:$PATH"
+export RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN"
 log "rust: $(rustc --version 2>/dev/null || echo unknown)"
+if ! rustc --version 2>/dev/null | grep -q "rustc $RUST_TOOLCHAIN "; then
+    log "expected rustc $RUST_TOOLCHAIN, got $(rustc --version 2>/dev/null || echo unknown)"
+    exit 1
+fi
 RUST_START=$(date +%s)
 log "cargo build --release (hash-wm, hash-shell)"
 if ! ( cd "$REPO_ROOT/rust" && cargo build --release --locked --bins -p hash-wm -p hash-shell ) \

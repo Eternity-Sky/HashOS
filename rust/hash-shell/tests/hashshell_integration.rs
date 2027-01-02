@@ -121,7 +121,7 @@ fn wait_json<F: Fn(&Value) -> bool>(path: &Path, timeout: Duration, pred: F) -> 
 
 struct Session {
     dir: PathBuf,
-    _wm: ChildGuard,
+    wm: ChildGuard,
     shell: ChildGuard,
     wm_status: PathBuf,
     control: PathBuf,
@@ -172,7 +172,7 @@ impl Session {
         let shell = ChildGuard::spawn(shell, "hash-shell");
         Self {
             dir,
-            _wm: wm,
+            wm,
             shell,
             wm_status,
             control,
@@ -356,4 +356,37 @@ fn hashshell_dark_theme_and_cjk_status() {
     // Shell process is still running.
     let child = &mut s.shell.0;
     assert!(child.try_wait().unwrap().is_none());
+}
+
+#[test]
+fn hashshell_exits_cleanly_when_compositor_disappears() {
+    let mut s = Session::start("wm-exit", "hash-dark");
+    wait_json(&s.shell_status, Duration::from_secs(15), |v| {
+        v["panel_ready"] == true && v["background_ready"] == true
+    });
+
+    // Simulate an abnormal HashWM exit: terminate the compositor process.
+    let _ = s.wm.0.kill();
+    let _ = s.wm.0.wait();
+
+    // HashShell must observe the closed Wayland connection and terminate
+    // instead of hanging or spinning forever.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut exited = false;
+    while Instant::now() < deadline {
+        if let Some(status) = s.shell.0.try_wait().unwrap() {
+            assert!(
+                status.success(),
+                "hash-shell should exit cleanly, got {status:?}"
+            );
+            exited = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(exited, "hash-shell did not exit after HashWM disappeared");
+    assert!(
+        s.shell_status.exists(),
+        "hash-shell status should remain readable"
+    );
 }

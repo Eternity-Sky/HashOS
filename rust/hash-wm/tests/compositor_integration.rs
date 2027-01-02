@@ -33,7 +33,7 @@ struct ChildGuard(Child);
 
 impl ChildGuard {
     fn spawn(mut cmd: Command, label: &str) -> Self {
-        cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
+        cmd.stdout(Stdio::null()).stderr(Stdio::piped());
         let child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {label}: {e}"));
         ChildGuard(child)
     }
@@ -262,8 +262,10 @@ fn window_lifecycle_focus_keyboard_move_and_close() {
     assert_eq!(s.focused_id, Some(2));
     assert!(s.windows_info[1].focused);
 
-    // Click inside window 1 to focus it.
-    send_control(&h.control, "pointer-move 100 100");
+    // Click inside window 1's exposed top-left corner to focus it. The point
+    // must be inside window 1 (24..424, 24..324) but outside the overlapping
+    // window 2 (52..452, 52..452), otherwise window 2 receives the click.
+    send_control(&h.control, "pointer-move 35 35");
     std::thread::sleep(Duration::from_millis(100));
     send_control(&h.control, "pointer-button left down");
     send_control(&h.control, "pointer-button left up");
@@ -414,6 +416,7 @@ fn layer_shell_layers_anchors_exclusive_zone_and_rendering() {
             "test-background",
             "--color",
             "102030",
+            "--solid",
         ],
         "bg.log",
     );
@@ -431,6 +434,7 @@ fn layer_shell_layers_anchors_exclusive_zone_and_rendering() {
             "32",
             "--color",
             "405060",
+            "--solid",
         ],
         "panel.log",
     );
@@ -446,6 +450,7 @@ fn layer_shell_layers_anchors_exclusive_zone_and_rendering() {
             "-1",
             "--color",
             "708090",
+            "--solid",
         ],
         "overlay.log",
     );
@@ -458,9 +463,8 @@ fn layer_shell_layers_anchors_exclusive_zone_and_rendering() {
             && s.layer_top == 1
             && s.layer_overlay == 1
             && s.layers == 3
-            && s.layer_info
-                .iter()
-                .any(|l| l.namespace == "test-background" && l.width > 0 && l.height > 0)
+            && s.layer_info.len() == 3
+            && s.layer_info.iter().all(|l| l.width > 0 && l.height > 0)
     });
     assert_eq!(s.layer_bottom, 0);
     let find = |ns: &str| s.layer_info.iter().find(|l| l.namespace == ns).unwrap();
@@ -504,6 +508,7 @@ fn layer_shell_destroy_updates_status() {
             "bg-only",
             "--color",
             "112233",
+            "--solid",
         ],
         "bg.log",
     );
@@ -516,6 +521,7 @@ fn layer_shell_destroy_updates_status() {
             "ov",
             "--color",
             "445566",
+            "--solid",
         ],
         "ov.log",
     );
@@ -525,7 +531,7 @@ fn layer_shell_destroy_updates_status() {
             && s.layer_overlay == 1
             && s.layer_info
                 .iter()
-                .any(|l| l.namespace == "bg-only" && l.width > 0)
+                .any(|l| l.namespace == "bg-only" && l.width > 0 && l.height > 0)
     });
 
     // Kill the overlay client and sync: overlay layer must disappear.
@@ -542,4 +548,202 @@ fn layer_shell_destroy_updates_status() {
     let (w, _, rgb) = parse_ppm(&shot);
     assert_eq!(pixel(&rgb, w, 512, 320), [0x11, 0x22, 0x33]);
     drop(bg);
+}
+
+#[test]
+fn layer_shell_four_layers_margins_and_exclusive_zone() {
+    let h = Harness::start("four-layers", "1280x800");
+
+    // Insertion order matters for the exclusive zone: background, bottom,
+    // top, overlay. Background and overlay use exclusive -1 (DontCare) and a
+    // 0x0 size with a fill anchor, so they must stretch to the whole output.
+    let (_bg, bg_log) = h.client(
+        &[
+            "--layer",
+            "background",
+            "--namespace",
+            "four-bg",
+            "--anchor",
+            "fill",
+            "--exclusive",
+            "-1",
+            "--color",
+            "102030",
+            "--solid",
+        ],
+        "bg.log",
+    );
+    let (_bottom, bottom_log) = h.client(
+        &[
+            "--layer",
+            "bottom",
+            "--namespace",
+            "four-bottom",
+            "--anchor",
+            "bottom",
+            "--layer-height",
+            "24",
+            "--exclusive",
+            "24",
+            "--margin",
+            "10",
+            "--color",
+            "203040",
+            "--solid",
+        ],
+        "bottom.log",
+    );
+    let (_top, top_log) = h.client(
+        &[
+            "--layer",
+            "top",
+            "--namespace",
+            "four-top",
+            "--anchor",
+            "top",
+            "--layer-height",
+            "32",
+            "--exclusive",
+            "32",
+            "--margin",
+            "8",
+            "--color",
+            "405060",
+            "--solid",
+        ],
+        "top.log",
+    );
+    let (overlay, overlay_log) = h.client(
+        &[
+            "--layer",
+            "overlay",
+            "--namespace",
+            "four-overlay",
+            "--anchor",
+            "fill",
+            "--exclusive",
+            "-1",
+            "--color",
+            "708090",
+            "--solid",
+        ],
+        "overlay.log",
+    );
+    wait_file_contains(&bg_log, "configured", Duration::from_secs(10));
+    wait_file_contains(&bottom_log, "configured", Duration::from_secs(10));
+    wait_file_contains(&top_log, "configured", Duration::from_secs(10));
+    wait_file_contains(&overlay_log, "configured", Duration::from_secs(10));
+
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| {
+        s.layer_background == 1
+            && s.layer_bottom == 1
+            && s.layer_top == 1
+            && s.layer_overlay == 1
+            && s.layers == 4
+            && s.layer_info.len() == 4
+            && s.layer_info.iter().all(|l| l.width > 0 && l.height > 0)
+    });
+    let find = |ns: &str| s.layer_info.iter().find(|l| l.namespace == ns).unwrap();
+    let bg = find("four-bg");
+    assert_eq!(
+        (bg.layer.as_str(), bg.x, bg.y, bg.width, bg.height),
+        ("background", 0, 0, 1280, 800)
+    );
+    let bottom = find("four-bottom");
+    assert_eq!(
+        (
+            bottom.layer.as_str(),
+            bottom.x,
+            bottom.y,
+            bottom.width,
+            bottom.height
+        ),
+        ("bottom", 10, 766, 1260, 24)
+    );
+    let top = find("four-top");
+    assert_eq!(
+        (top.layer.as_str(), top.x, top.y, top.width, top.height),
+        ("top", 8, 8, 1264, 32)
+    );
+    let ov = find("four-overlay");
+    assert_eq!(
+        (ov.layer.as_str(), ov.x, ov.y, ov.width, ov.height),
+        ("overlay", 0, 0, 1280, 800)
+    );
+
+    // Overlay is topmost and stretches over the full output.
+    let shot = h.dir.join("four1.ppm");
+    send_control(&h.control, &format!("screenshot {}", shot.display()));
+    wait_file(&shot, Duration::from_secs(5));
+    let (w, _, rgb) = parse_ppm(&shot);
+    assert_eq!(pixel(&rgb, w, 640, 16), [0x70, 0x80, 0x90]);
+    assert_eq!(pixel(&rgb, w, 640, 776), [0x70, 0x80, 0x90]);
+
+    // Destroy the overlay: top panel, bottom bar and background show through
+    // at their arranged positions.
+    drop(overlay);
+    send_control(&h.control, "sync");
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| s.layer_overlay == 0);
+    assert_eq!(s.layer_background, 1);
+    assert_eq!(s.layer_bottom, 1);
+    assert_eq!(s.layer_top, 1);
+    assert!(s.layer_info.iter().all(|l| l.namespace != "four-overlay"));
+
+    let shot2 = h.dir.join("four2.ppm");
+    send_control(&h.control, &format!("screenshot {}", shot2.display()));
+    wait_file(&shot2, Duration::from_secs(5));
+    let (w, _, rgb) = parse_ppm(&shot2);
+    assert_eq!(pixel(&rgb, w, 640, 16), [0x40, 0x50, 0x60], "top panel");
+    assert_eq!(pixel(&rgb, w, 640, 776), [0x20, 0x30, 0x40], "bottom bar");
+    assert_eq!(
+        pixel(&rgb, w, 640, 400),
+        [0x10, 0x20, 0x30],
+        "background layer"
+    );
+}
+
+#[test]
+fn client_disconnect_removes_window_and_refocuses() {
+    let h = Harness::start("disconnect", "1024x768");
+    let (mut client1, log1) = h.client(
+        &[
+            "--title", "Keep One", "--app-id", "keep-one", "--width", "400", "--height", "300",
+        ],
+        "c1.log",
+    );
+    wait_file_contains(&log1, "configured", Duration::from_secs(10));
+    wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 1);
+
+    let (mut client2, log2) = h.client(
+        &[
+            "--title", "Go Away", "--app-id", "go-away", "--width", "400", "--height", "300",
+        ],
+        "c2.log",
+    );
+    wait_file_contains(&log2, "configured", Duration::from_secs(10));
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 2);
+    assert_eq!(s.focused_id, Some(2));
+
+    // Killing a client without a close request must remove its window and
+    // move focus back to the remaining mapped window.
+    let _ = client2.0.kill();
+    let _ = client2.0.wait();
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| {
+        s.windows == 1 && s.focused_id == Some(1)
+    });
+    assert_eq!(s.windows_info[0].title, "Keep One");
+    assert!(s.windows_info[0].focused);
+    assert!(
+        client1.0.try_wait().unwrap().is_none(),
+        "unrelated client must stay alive"
+    );
+
+    // Super+Q closes the focused window through the keyboard shortcut path.
+    send_control(&h.control, "key 125 down");
+    send_control(&h.control, "key 16 down"); // KEY_Q
+    send_control(&h.control, "key 16 up");
+    send_control(&h.control, "key 125 up");
+    wait_file_contains(&log1, "close", Duration::from_secs(5));
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 0);
+    assert_eq!(s.focused_id, None);
 }

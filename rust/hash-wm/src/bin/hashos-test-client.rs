@@ -24,6 +24,7 @@ use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_l
 enum LayerMode {
     Toplevel,
     Background,
+    Bottom,
     Top,
     Overlay,
 }
@@ -40,6 +41,11 @@ struct Opts {
     layer_height: u32,
     exclusive: i32,
     anchor: String,
+    margin_top: i32,
+    margin_right: i32,
+    margin_bottom: i32,
+    margin_left: i32,
+    solid: bool,
     keyboard: bool,
     move_on_drag: bool,
     event_log: Option<PathBuf>,
@@ -60,6 +66,11 @@ impl Default for Opts {
             layer_height: 0,
             exclusive: 0,
             anchor: "fill".into(),
+            margin_top: 0,
+            margin_right: 0,
+            margin_bottom: 0,
+            margin_left: 0,
+            solid: false,
             keyboard: false,
             move_on_drag: false,
             event_log: None,
@@ -105,10 +116,39 @@ fn parse_args() -> Result<Opts, String> {
                 opts.exclusive = value("--exclusive")?.parse().map_err(|_| "bad exclusive")?
             }
             "--anchor" => opts.anchor = value("--anchor")?,
+            "--margin" => {
+                let m: i32 = value("--margin")?.parse().map_err(|_| "bad margin")?;
+                opts.margin_top = m;
+                opts.margin_right = m;
+                opts.margin_bottom = m;
+                opts.margin_left = m;
+            }
+            "--margin-top" => {
+                opts.margin_top = value("--margin-top")?
+                    .parse()
+                    .map_err(|_| "bad margin-top")?
+            }
+            "--margin-right" => {
+                opts.margin_right = value("--margin-right")?
+                    .parse()
+                    .map_err(|_| "bad margin-right")?
+            }
+            "--margin-bottom" => {
+                opts.margin_bottom = value("--margin-bottom")?
+                    .parse()
+                    .map_err(|_| "bad margin-bottom")?
+            }
+            "--margin-left" => {
+                opts.margin_left = value("--margin-left")?
+                    .parse()
+                    .map_err(|_| "bad margin-left")?
+            }
+            "--solid" => opts.solid = true,
             "--event-log" => opts.event_log = Some(PathBuf::from(value("--event-log")?)),
             "--layer" => {
                 opts.mode = match value("--layer")?.as_str() {
                     "background" => LayerMode::Background,
+                    "bottom" => LayerMode::Bottom,
                     "top" => LayerMode::Top,
                     "overlay" => LayerMode::Overlay,
                     other => return Err(format!("invalid --layer {other}")),
@@ -120,9 +160,10 @@ fn parse_args() -> Result<Opts, String> {
             "--help" | "-h" => {
                 println!(
                     "hashos-test-client [--title T] [--app-id A] [--width N] [--height N]\n\
-                     \x20 [--color RRGGBB] [--layer background|top|overlay] [--namespace N]\n\
+                     \x20 [--color RRGGBB] [--layer background|bottom|top|overlay] [--namespace N]\n\
                      \x20 [--layer-width N] [--layer-height N] [--exclusive N] [--anchor top|bottom|left|right|fill]\n\
-                     \x20 [--keyboard] [--move-on-drag] [--fullscreen] [--event-log PATH]"
+                     \x20 [--margin N] [--margin-top N] [--margin-right N] [--margin-bottom N] [--margin-left N]\n\
+                     \x20 [--solid] [--keyboard] [--move-on-drag] [--fullscreen] [--event-log PATH]"
                 );
                 std::process::exit(0);
             }
@@ -194,6 +235,7 @@ impl State {
                 };
                 let layer = match mode {
                     LayerMode::Background => zwlr_layer_shell_v1::Layer::Background,
+                    LayerMode::Bottom => zwlr_layer_shell_v1::Layer::Bottom,
                     LayerMode::Top => zwlr_layer_shell_v1::Layer::Top,
                     _ => zwlr_layer_shell_v1::Layer::Overlay,
                 };
@@ -236,6 +278,12 @@ impl State {
                     }
                 }
                 ls.set_anchor(anchor);
+                ls.set_margin(
+                    self.opts.margin_top,
+                    self.opts.margin_right,
+                    self.opts.margin_bottom,
+                    self.opts.margin_left,
+                );
                 ls.set_exclusive_zone(self.opts.exclusive);
                 ls.set_keyboard_interactivity(if self.opts.keyboard {
                     zwlr_layer_surface_v1::KeyboardInteractivity::OnDemand
@@ -289,7 +337,9 @@ impl State {
                 let border =
                     x < 4 || y < 4 || x >= width.saturating_sub(4) || y >= height.saturating_sub(4);
                 let stripe = (x + y) % 64 < 6;
-                let (pr, pg, pb) = if border {
+                let (pr, pg, pb) = if self.opts.solid {
+                    (r, g, b)
+                } else if border {
                     (0xf0, 0xf0, 0xf0)
                 } else if stripe {
                     (200, 210, 230)

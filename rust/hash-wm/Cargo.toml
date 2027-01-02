@@ -2,6 +2,7 @@
 name = "hash-wm"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "HashWM: HashOS Wayland compositor (Smithay-based)"

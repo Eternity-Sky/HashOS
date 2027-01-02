@@ -2,6 +2,7 @@
 name = "hash-core"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "HashOS shared foundation: errors, logging, config, XDG paths and version info"
