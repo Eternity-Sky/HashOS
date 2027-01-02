@@ -1,0 +1,37 @@
+#!/bin/sh
+# HashOS runtime/log directory initializer (runs as root before greetd).
+# Creates /run/hashos and /var/log/hashos owned by hashos:hashos, mode 0755.
+# Fails loudly if the hashos user/group does not exist yet.
+set -eu
+
+USER_NAME=hashos
+STATE_DIR=/run/hashos
+LOG_DIR=/var/log/hashos
+
+fail() {
+    echo "[hashos-runtime-dirs] ERROR: $*" >&2
+    logger -t hashos-runtime-dirs -p err "$*" 2>/dev/null || true
+    exit 1
+}
+
+if ! id -u "$USER_NAME" >/dev/null 2>&1; then
+    fail "user '$USER_NAME' does not exist (live-config must create it before this service)"
+fi
+if ! getent group "$USER_NAME" >/dev/null 2>&1; then
+    fail "group '$USER_NAME' does not exist (live-config must create it before this service)"
+fi
+
+for dir in "$STATE_DIR" "$LOG_DIR"; do
+    install -d -m 0755 -o "$USER_NAME" -g "$USER_NAME" "$dir" \
+        || fail "cannot create $dir"
+    chown "$USER_NAME:$USER_NAME" "$dir" || fail "cannot chown $dir"
+    chmod 0755 "$dir" || fail "cannot chmod 0755 $dir"
+    owner="$(stat -c '%U:%G' "$dir")"
+    mode="$(stat -c '%a' "$dir")"
+    [ "$owner" = "$USER_NAME:$USER_NAME" ] \
+        || fail "$dir owner is $owner, expected $USER_NAME:$USER_NAME"
+    [ "$mode" = "755" ] || fail "$dir mode is $mode, expected 755"
+done
+
+logger -t hashos-runtime-dirs -p info "runtime dirs ready: $STATE_DIR, $LOG_DIR owned by $USER_NAME:$USER_NAME mode 0755"
+echo "[hashos-runtime-dirs] runtime dirs ready: $STATE_DIR, $LOG_DIR (hashos:hashos 0755)"

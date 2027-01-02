@@ -2,8 +2,27 @@
 # HashOS T1.4 official desktop session.
 # Starts HashWM (Smithay Wayland compositor) on the DRM/KMS backend and
 # HashShell (panel, background, launcher). Auto-falls back to the headless
-# backend only when no DRM device is available; HashWM logs the reason.
+# backend only when no usable DRM device is available; HashWM logs the reason.
+#
+# Runs as user hashos (started by greetd). Runtime/log directories must be
+# prepared by hashos-runtime-dirs.service (root, before greetd). This script
+# verifies their ownership, mode and writability and fails loudly if the
+# environment is wrong.
 set -u
+
+USER_NAME=hashos
+STATE_DIR=/run/hashos
+LOG_DIR=/var/log/hashos
+PHASE_FILE="$STATE_DIR/session-phase.log"
+SESSION_LOG="$LOG_DIR/session.log"
+WM_STATUS="$STATE_DIR/wm.json"
+SHELL_STATUS="$STATE_DIR/shell.json"
+CONTROL="$STATE_DIR/wm-control.sock"
+STARTUP_ENV="$STATE_DIR/startup.env"
+
+UID_NOW=$(id -u)
+GID_NOW=$(id -g)
+RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$UID_NOW}"
 
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=HashOS
@@ -11,29 +30,120 @@ export XDG_SESSION_DESKTOP=hashos
 export LANG="${LANG:-zh_CN.UTF-8}"
 export HASH_LOG="${HASH_LOG:-info}"
 export HASH_SHELL_THEME="${HASH_SHELL_THEME:-hash-dark}"
-
-RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-mkdir -p "$RUNTIME"
 export WAYLAND_DISPLAY="wayland-hashos"
 
-STATE_DIR=/run/hashos
-WM_STATUS="$STATE_DIR/wm.json"
-SHELL_STATUS="$STATE_DIR/shell.json"
-CONTROL="$STATE_DIR/wm-control.sock"
-LOG_DIR=/var/log/hashos
-STARTUP_ENV="$STATE_DIR/startup.env"
-mkdir -p "$STATE_DIR" "$LOG_DIR" 2>/dev/null || true
+ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+log() {
+    msg="[hashos-session] $(ts) $*"
+    echo "$msg" >&2
+    if [ -w "$SESSION_LOG" ] 2>/dev/null; then
+        echo "$msg" >> "$SESSION_LOG"
+    fi
+}
+
+out_serial() {
+    if [ -c /dev/ttyS0 ] && [ -w /dev/ttyS0 ]; then
+        printf '%s\n' "$1" >> /dev/ttyS0 2>/dev/null || true
+    elif [ -c /dev/console ] && [ -w /dev/console ]; then
+        printf '%s\n' "$1" >> /dev/console 2>/dev/null || true
+    fi
+}
+
+marker() {
+    line="$1"
+    echo "[hashos-session] $line"
+    if [ -d "$STATE_DIR" ] && [ -w "$STATE_DIR" ]; then
+        printf '%s\n' "$line" >> "$PHASE_FILE" 2>/dev/null || true
+    fi
+    if [ -w "$SESSION_LOG" ] 2>/dev/null; then
+        echo "$line" >> "$SESSION_LOG"
+    fi
+    out_serial "$line"
+}
+
+die() {
+    msg="$*"
+    echo "[hashos-session] ERROR $(ts): $msg" >&2
+    if [ -w "$SESSION_LOG" ] 2>/dev/null; then
+        echo "[hashos-session] ERROR $(ts): $msg" >> "$SESSION_LOG"
+    fi
+    if [ -d "$STATE_DIR" ] && [ -w "$STATE_DIR" ]; then
+        printf 'HASHOS_SESSION_FAILED=%s\n' "$msg" >> "$PHASE_FILE" 2>/dev/null || true
+    fi
+    out_serial "HASHOS_SESSION_FAILED=$msg"
+    exit 1
+}
+
+tail_log() {
+    file="$1"
+    if [ -f "$file" ]; then
+        echo "[hashos-session] --- tail $file ---" >&2
+        tail -n 80 "$file" >&2 || true
+    fi
+}
+
+check_dir() {
+    dir="$1"
+    what="$2"
+    [ -d "$dir" ] || die "$what directory $dir does not exist (hashos-runtime-dirs.service must create it before greetd)"
+    owner_uid=$(stat -c %u "$dir" 2>/dev/null || echo unknown)
+    owner_gid=$(stat -c %g "$dir" 2>/dev/null || echo unknown)
+    mode=$(stat -c %a "$dir" 2>/dev/null || echo unknown)
+    [ "$owner_uid" = "$UID_NOW" ] || die "$what directory $dir owner uid=$owner_uid, expected $UID_NOW ($USER_NAME)"
+    [ "$owner_gid" = "$GID_NOW" ] || die "$what directory $dir owner gid=$owner_gid, expected $GID_NOW ($USER_NAME)"
+    [ "$mode" = "755" ] || die "$what directory $dir mode=$mode, expected 755"
+    [ -w "$dir" ] || die "$what directory $dir is not writable by $(id -un)"
+    probe="$dir/.hashos-write-test.$$"
+    ( : > "$probe" ) 2>/dev/null || die "$what directory $dir is not writable (cannot create $probe)"
+    rm -f "$probe" || true
+    log "$what directory ok: $dir owner=$(id -un):$(id -gn) mode=$mode"
+}
+
+# Reset markers for this session (runtime dir is tmpfs, but greetd may restart
+# a session in the same boot).
+if [ -d "$STATE_DIR" ] && [ -w "$STATE_DIR" ]; then
+    : > "$PHASE_FILE" 2>/dev/null || true
+fi
+marker "HASHOS_SESSION_BEGIN"
+
+# 1. Validate the runtime environment prepared by hashos-runtime-dirs.service.
+check_dir "$STATE_DIR" "state"
+check_dir "$LOG_DIR" "log"
+
+[ -n "$RUNTIME" ] || die "XDG_RUNTIME_DIR is empty"
+[ -d "$RUNTIME" ] || die "XDG_RUNTIME_DIR $RUNTIME does not exist"
+runtime_uid=$(stat -c %u "$RUNTIME" 2>/dev/null || echo unknown)
+runtime_mode=$(stat -c %a "$RUNTIME" 2>/dev/null || echo unknown)
+[ "$runtime_uid" = "$UID_NOW" ] || die "XDG_RUNTIME_DIR $RUNTIME owner uid=$runtime_uid, expected $UID_NOW ($USER_NAME)"
+[ -w "$RUNTIME" ] || die "XDG_RUNTIME_DIR $RUNTIME is not writable by $(id -un)"
+rt_probe="$RUNTIME/.hashos-write-test.$$"
+( : > "$rt_probe" ) 2>/dev/null || die "XDG_RUNTIME_DIR $RUNTIME is not writable (cannot create $rt_probe)"
+rm -f "$rt_probe" || true
+log "XDG_RUNTIME_DIR ok: $RUNTIME owner=$(id -un) mode=$runtime_mode"
+marker "HASHOS_RUNTIME_DIRS_OK"
+
+# Session log files. Each child writes to its own log; failures are explicit.
+for logfile in hashwm.log hashshell.log test-client.log fcitx5.log session.log; do
+    echo "===== hashos-session start $(ts) =====" >> "$LOG_DIR/$logfile" \
+        || die "cannot write log file $LOG_DIR/$logfile"
+done
+
 rm -f "$RUNTIME/$WAYLAND_DISPLAY" "$RUNTIME/$WAYLAND_DISPLAY.lock" "$CONTROL"
 
 now_ms() {
-    # Millisecond clock; busybox/coreutils date support %3N on Debian.
     date +%s%3N 2>/dev/null || echo $(( $(date +%s) * 1000 ))
+}
+
+child_alive() {
+    kill -0 "$1" 2>/dev/null
 }
 
 START_MS=$(now_ms)
 
+# 2. Start HashWM.
 /usr/local/bin/hash-wm \
-    --backend auto \
+    --backend "${HASHOS_WM_BACKEND:-auto}" \
     --socket "$WAYLAND_DISPLAY" \
     --status-file "$WM_STATUS" \
     --control "$CONTROL" \
@@ -41,54 +151,121 @@ START_MS=$(now_ms)
     >> "$LOG_DIR/hashwm.log" 2>&1 &
 WM_PID=$!
 
-# Wait up to 10s for the Wayland socket.
+sleep 0.3
+if ! child_alive "$WM_PID"; then
+    wait "$WM_PID"
+    WM_RC=$?
+    tail_log "$LOG_DIR/hashwm.log"
+    die "HashWM exited immediately after start (status $WM_RC); see $LOG_DIR/hashwm.log"
+fi
+marker "HASHOS_WM_STARTED"
+
+# 3. Wait for the Wayland socket; if HashWM dies meanwhile, show its log.
 i=0
-while [ ! -S "$RUNTIME/$WAYLAND_DISPLAY" ] && [ "$i" -lt 100 ]; do
-    kill -0 "$WM_PID" 2>/dev/null || break
+while [ ! -S "$RUNTIME/$WAYLAND_DISPLAY" ] && [ "$i" -lt 300 ]; do
+    if ! child_alive "$WM_PID"; then
+        wait "$WM_PID"
+        WM_RC=$?
+        tail_log "$LOG_DIR/hashwm.log"
+        die "HashWM exited while waiting for Wayland socket (status $WM_RC); see $LOG_DIR/hashwm.log"
+    fi
     i=$((i + 1))
     sleep 0.1
 done
 SOCKET_MS=$(( $(now_ms) - START_MS ))
+[ -S "$RUNTIME/$WAYLAND_DISPLAY" ] || {
+    tail_log "$LOG_DIR/hashwm.log"
+    die "Wayland socket $RUNTIME/$WAYLAND_DISPLAY was not created within 30s"
+}
+marker "HASHOS_WAYLAND_READY"
 
+# 4. Start HashShell, fcitx5 and the welcome test window.
 SHELL_PID=""
+FCITX_PID=""
 TEST_PID=""
-if [ -S "$RUNTIME/$WAYLAND_DISPLAY" ]; then
-    /usr/local/bin/hash-shell \
-        --theme "$HASH_SHELL_THEME" \
-        --status-file "$SHELL_STATUS" \
-        >> "$LOG_DIR/hashshell.log" 2>&1 &
-    SHELL_PID=$!
 
-    # Input method daemon (keeps fcitx5 CJK input available).
-    if command -v fcitx5 >/dev/null 2>&1; then
-        fcitx5 -d >> "$LOG_DIR/fcitx5.log" 2>&1 &
+/usr/local/bin/hash-shell \
+    --theme "$HASH_SHELL_THEME" \
+    --status-file "$SHELL_STATUS" \
+    >> "$LOG_DIR/hashshell.log" 2>&1 &
+SHELL_PID=$!
+
+sleep 0.3
+if ! child_alive "$SHELL_PID"; then
+    wait "$SHELL_PID"
+    SHELL_RC=$?
+    tail_log "$LOG_DIR/hashshell.log"
+    die "HashShell exited immediately after start (status $SHELL_RC); see $LOG_DIR/hashshell.log"
+fi
+marker "HASHOS_SHELL_STARTED"
+
+if command -v fcitx5 >/dev/null 2>&1; then
+    fcitx5 >> "$LOG_DIR/fcitx5.log" 2>&1 &
+    FCITX_PID=$!
+    sleep 0.1
+    if ! child_alive "$FCITX_PID"; then
+        log "WARN: fcitx5 exited immediately (optional input method); see $LOG_DIR/fcitx5.log"
+        wait "$FCITX_PID" 2>/dev/null || true
+        FCITX_PID=""
     fi
-
-    # Visible welcome/test window (real Wayland xdg-shell client).
-    /usr/local/bin/hashos-test-client \
-        --title "HashOS Test Window" \
-        --app-id hashos-welcome \
-        --width 640 --height 420 --color 2f6be4 \
-        >> "$LOG_DIR/test-client.log" 2>&1 &
-    TEST_PID=$!
 fi
 
-# Wait for the shell panel up to 10s and record startup timings.
+/usr/local/bin/hashos-test-client \
+    --title "HashOS Test Window" \
+    --app-id hashos-welcome \
+    --width 640 --height 420 --color 2f6be4 \
+    >> "$LOG_DIR/test-client.log" 2>&1 &
+TEST_PID=$!
+
+sleep 0.2
+if ! child_alive "$TEST_PID"; then
+    wait "$TEST_PID"
+    TEST_RC=$?
+    tail_log "$LOG_DIR/test-client.log"
+    die "hashos-test-client exited immediately after start (status $TEST_RC); see $LOG_DIR/test-client.log"
+fi
+
+# 5. Wait for the panel to render; detect child crashes instead of waiting blindly.
 PANEL_MS="unknown"
 i=0
-while [ "$i" -lt 100 ]; do
+while [ "$i" -lt 300 ]; do
     if [ -f "$SHELL_STATUS" ] && grep -q '"panel_ready": true' "$SHELL_STATUS" 2>/dev/null; then
         PANEL_MS=$(( $(now_ms) - START_MS ))
         break
     fi
-    kill -0 "$WM_PID" 2>/dev/null || break
+    if ! child_alive "$WM_PID"; then
+        wait "$WM_PID"
+        WM_RC=$?
+        tail_log "$LOG_DIR/hashwm.log"
+        die "HashWM exited before HashShell panel became ready (status $WM_RC)"
+    fi
+    if ! child_alive "$SHELL_PID"; then
+        wait "$SHELL_PID"
+        SHELL_RC=$?
+        tail_log "$LOG_DIR/hashshell.log"
+        tail_log "$LOG_DIR/hashwm.log"
+        die "HashShell exited before panel became ready (status $SHELL_RC)"
+    fi
     i=$((i + 1))
     sleep 0.1
 done
-{
+if [ "$PANEL_MS" = "unknown" ]; then
+    marker "HASHOS_SESSION_PANEL_TIMEOUT"
+    tail_log "$LOG_DIR/hashshell.log"
+    tail_log "$LOG_DIR/hashwm.log"
+    die "HashShell panel did not become ready within 30s"
+fi
+marker "HASHOS_PANEL_READY"
+log "desktop ready: socket=${SOCKET_MS}ms panel=${PANEL_MS}ms"
+
+if ! {
     echo "wm_socket_ms=$SOCKET_MS"
     echo "shell_panel_ms=$PANEL_MS"
-} > "$STARTUP_ENV" 2>/dev/null || true
+} > "$STARTUP_ENV"; then
+    tail_log "$LOG_DIR/hashwm.log"
+    tail_log "$LOG_DIR/hashshell.log"
+    die "cannot write startup metrics $STARTUP_ENV"
+fi
 
 stop_child() {
     pid="${1:-}"
@@ -105,22 +282,22 @@ stop_child() {
 
 cleanup() {
     trap - TERM INT HUP EXIT
-    # HashShell exits on its own when HashWM goes away; stop it and the
-    # test client, then HashWM, and reap every child so no zombies remain.
-    [ -n "${SHELL_PID:-}" ] && kill "$SHELL_PID" 2>/dev/null || true
-    [ -n "${TEST_PID:-}" ] && kill "$TEST_PID" 2>/dev/null || true
-    kill "$WM_PID" 2>/dev/null || true
-    sleep 0.3
+    # Only stop the child processes started by this session; never touch
+    # processes of other users or other sessions.
     stop_child "${SHELL_PID:-}"
     stop_child "${TEST_PID:-}"
+    stop_child "${FCITX_PID:-}"
     stop_child "$WM_PID"
-    pkill -u "$(id -u)" -x hashos-test-client 2>/dev/null || true
     rm -f "$RUNTIME/$WAYLAND_DISPLAY" "$RUNTIME/$WAYLAND_DISPLAY.lock" "$CONTROL"
+    log "session cleanup complete"
 }
 
 trap 'cleanup; exit 0' TERM INT HUP
 trap cleanup EXIT
 
-# Block until HashWM exits.
+# Block until HashWM exits (e.g. session shutdown or compositor crash).
 wait "$WM_PID"
-exit 0
+WM_RC=$?
+log "HashWM exited with status $WM_RC"
+tail_log "$LOG_DIR/hashwm.log"
+exit "$WM_RC"

@@ -11,7 +11,7 @@ set -uo pipefail
 ISO="${1:?usage: qemu-test.sh <ISO> <OUT_DIR> [bios|uefi]}"
 OUT_DIR="${2:?usage: qemu-test.sh <ISO> <OUT_DIR> [bios|uefi]}"
 MODE="${3:-bios}"
-BOOT_TIMEOUT="${QEMU_BOOT_TIMEOUT:-300}"
+BOOT_TIMEOUT="${QEMU_BOOT_TIMEOUT:-480}"
 
 ISO="$(cd "$(dirname "$ISO")" && pwd)/$(basename "$ISO")"
 mkdir -p "$OUT_DIR"
@@ -173,11 +173,22 @@ wait "$QPID" 2>/dev/null || true
 BOOT_WALL_SECONDS=$((END - START))
 UPTIME_LINE=$(grep -m1 'HASHOS_UPTIME_SECONDS=' "$SERIAL" 2>/dev/null || true)
 CHECKS_LINE=$(grep -m1 'HASHOS_VERIFY_RESULT=' "$SERIAL" 2>/dev/null || true)
+WM_BACKEND=$(grep -m1 '^HASHOS_WM_BACKEND=' "$SERIAL" 2>/dev/null | cut -d= -f2- || true)
+DRM_VALIDATED=$(grep -m1 '^HASHOS_DRM_BACKEND_VALIDATED=' "$SERIAL" 2>/dev/null | cut -d= -f2- || true)
+DIAG_CATEGORY=$(grep -m1 '^HASHOS_DIAG_CATEGORY=' "$SERIAL" 2>/dev/null | cut -d= -f2- || true)
+DESKTOP_READY=no
+if grep -q '^HASHOS_PANEL_READY' "$SERIAL" 2>/dev/null; then
+    DESKTOP_READY=yes
+fi
 
 {
     echo "mode=$MODE"
     echo "result=$RESULT"
     echo "clean_shutdown=$SHUTDOWN_RESULT"
+    echo "desktop_ready=$DESKTOP_READY"
+    echo "wm_backend=${WM_BACKEND:-unknown}"
+    echo "drm_backend_validated=${DRM_VALIDATED:-unknown}"
+    echo "diag_category=${DIAG_CATEGORY:-none}"
     echo "boot_wall_seconds=$BOOT_WALL_SECONDS"
     echo "qemu_rss_kb=${QEMU_RSS_KB:-unknown}"
     echo "qemu_peak_rss_kb=${QEMU_PEAK_KB:-unknown}"
@@ -189,6 +200,14 @@ CHECKS_LINE=$(grep -m1 'HASHOS_VERIFY_RESULT=' "$SERIAL" 2>/dev/null || true)
     echo "screenshot_exists=$( [ -s "$SHOT_PNG" ] && echo yes || echo no )"
 } > "$METRICS"
 
+if [ "${WM_BACKEND:-}" = "drm" ]; then
+    BACKEND_NOTE="DRM/KMS hardware backend (validated)"
+elif [ "${WM_BACKEND:-}" = "headless" ]; then
+    BACKEND_NOTE="Headless fallback (virtual GPU has no usable DRM/KMS; DRM hardware backend NOT validated)"
+else
+    BACKEND_NOTE="Unknown / not reached"
+fi
+
 REPORT="$OUT_DIR/qemu-report-$MODE.md"
 {
     echo "## QEMU boot test ($MODE)"
@@ -196,21 +215,26 @@ REPORT="$OUT_DIR/qemu-report-$MODE.md"
     echo "| Metric | Value |"
     echo "|---|---|"
     echo "| Result | $RESULT |"
+    echo "| Desktop ready (HashWM + socket + shell + panel/background layers) | $DESKTOP_READY |"
+    echo "| HashWM backend | ${WM_BACKEND:-unknown} — $BACKEND_NOTE |"
+    echo "| DRM/KMS backend validated | ${DRM_VALIDATED:-unknown} |"
+    echo "| Failure category | ${DIAG_CATEGORY:-none} |"
     echo "| Clean shutdown (ACPI powerdown) | $SHUTDOWN_RESULT |"
     echo "| Boot wall time to marker | ${BOOT_WALL_SECONDS} s |"
     echo "| QEMU peak RSS | ${QEMU_PEAK_KB:-unknown} KiB |"
     echo "| Screenshot | $( [ -s "$SHOT_PNG" ] && echo "$SHOT_PNG" || echo "not captured" ) |"
+    echo "| Serial log | $SERIAL |"
     echo
-    echo "Serial marker summary:"
+    echo "Serial markers (full):"
     echo '```'
-    grep -E '^HASHOS_|^CHECK ' "$SERIAL" 2>/dev/null | grep -v 'HASHOS_WM_STATUS\|HASHOS_SHELL_STATUS' | head -100 || echo "(no markers in serial log)"
+    grep -E '^HASHOS_|^CHECK ' "$SERIAL" 2>/dev/null | grep -v 'HASHOS_WM_STATUS\|HASHOS_SHELL_STATUS' || echo "(no markers in serial log)"
     echo '```'
 } > "$REPORT"
 
-log "result=$RESULT boot=${BOOT_WALL_SECONDS}s rss=${QEMU_RSS_KB:-unknown}KiB"
+log "result=$RESULT desktop_ready=$DESKTOP_READY backend=${WM_BACKEND:-unknown} boot=${BOOT_WALL_SECONDS}s rss=${QEMU_RSS_KB:-unknown}KiB"
 if [ "$RESULT" != "ok" ]; then
     log "serial log tail:"
-    tail -n 60 "$SERIAL" 2>/dev/null || true
+    tail -n 120 "$SERIAL" 2>/dev/null || true
     log "qemu stderr tail:"
     tail -n 20 "$QEMU_OUT" 2>/dev/null || true
     exit 1

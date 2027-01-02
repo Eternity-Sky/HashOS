@@ -21,6 +21,7 @@ echo "hashos" > /etc/hostname
 
 # Permissions for helper scripts and desktop entry points
 chmod 0755 /usr/local/bin/hashos-session \
+           /usr/local/bin/hashos-runtime-dirs \
            /usr/local/bin/hashos-debug-session \
            /usr/local/bin/hashos-placeholder-ui \
            /usr/local/bin/hashos-verify \
@@ -28,10 +29,12 @@ chmod 0755 /usr/local/bin/hashos-session \
            /usr/local/bin/hash-shell \
            /usr/local/bin/hashos-test-client || true
 chmod 0644 /etc/hashos-release /etc/hashos/hashwm.toml || true
-chown -R hashos:hashos /var/log/hashos 2>/dev/null || true
 
 # Boot target: graphical session via greetd (HashWM + HashShell).
+# Runtime dirs are created by hashos-runtime-dirs.service (root) after
+# live-config created the hashos user and before greetd starts.
 systemctl set-default graphical.target || true
+systemctl enable hashos-runtime-dirs.service || true
 systemctl enable greetd.service || true
 systemctl enable NetworkManager.service || true
 systemctl enable hashos-verify.service || true
