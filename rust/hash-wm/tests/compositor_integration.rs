@@ -149,6 +149,54 @@ fn pixel(rgb: &[u8], w: usize, x: usize, y: usize) -> [u8; 3] {
     [rgb[i], rgb[i + 1], rgb[i + 2]]
 }
 
+/// Check the invariants that must hold for every status snapshot:
+/// at most one window is focused, `focused_id` and the per-window `focused`
+/// flag agree, `focus` matches the focused window title, and an empty session
+/// has `focused_id == None`.
+fn assert_status_consistent(s: &StatusSnapshot) {
+    assert_eq!(s.windows, s.windows_info.len(), "windows count vs list");
+    assert_eq!(s.layers, s.layer_info.len(), "layers count vs list");
+    assert_eq!(
+        s.layers,
+        s.layer_background + s.layer_bottom + s.layer_top + s.layer_overlay
+    );
+    let focused: Vec<_> = s.windows_info.iter().filter(|w| w.focused).collect();
+    assert!(
+        focused.len() <= 1,
+        "more than one window focused: {:?}",
+        focused.iter().map(|w| w.id).collect::<Vec<_>>()
+    );
+    match s.focused_id {
+        Some(id) => {
+            assert_eq!(
+                focused.len(),
+                1,
+                "focused_id={id} but focused flags are {focused:?}"
+            );
+            assert_eq!(focused[0].id, id, "focused_id and focused flag disagree");
+            assert_eq!(
+                s.focus.as_deref(),
+                Some(focused[0].title.as_str()),
+                "focus title and focused window disagree"
+            );
+        }
+        None => {
+            assert!(
+                focused.is_empty(),
+                "focused_id is None but a window is flagged focused"
+            );
+            assert!(s.focus.is_none(), "focused_id is None but focus is set");
+        }
+    }
+}
+
+fn window_by_id(s: &StatusSnapshot, id: u64) -> &hash_wm::status::WindowStatus {
+    s.windows_info
+        .iter()
+        .find(|w| w.id == id)
+        .unwrap_or_else(|| panic!("window {id} missing from status: {s:?}"))
+}
+
 struct Harness {
     dir: PathBuf,
     wm: ChildGuard,
@@ -254,13 +302,17 @@ fn window_lifecycle_focus_keyboard_move_and_close() {
     let s = wait_status(&h.status, Duration::from_secs(10), |s| {
         s.windows == 2 && s.windows_info.iter().all(|w| w.mapped)
     });
-    assert_eq!(s.windows_info[0].title, "Window One");
-    assert_eq!(s.windows_info[1].title, "Window Two");
-    assert_eq!(s.windows_info[0].app_id, "test-one");
-    assert_eq!(s.windows_info[1].app_id, "test-two");
-    assert!(s.windows_info[0].x < s.windows_info[1].x, "windows cascade");
+    assert_status_consistent(&s);
+    let w1 = window_by_id(&s, 1);
+    let w2 = window_by_id(&s, 2);
+    assert_eq!(w1.title, "Window One");
+    assert_eq!(w2.title, "Window Two");
+    assert_eq!(w1.app_id, "test-one");
+    assert_eq!(w2.app_id, "test-two");
+    assert!(w1.x < w2.x, "windows cascade");
     assert_eq!(s.focused_id, Some(2));
-    assert!(s.windows_info[1].focused);
+    assert!(w2.focused);
+    assert!(!w1.focused);
 
     // Click inside window 1's exposed top-left corner to focus it. The point
     // must be inside window 1 (24..424, 24..324) but outside the overlapping
@@ -272,8 +324,9 @@ fn window_lifecycle_focus_keyboard_move_and_close() {
     let s = wait_status(&h.status, Duration::from_secs(5), |s| {
         s.focused_id == Some(1)
     });
-    assert!(s.windows_info[0].focused);
-    assert!(!s.windows_info[1].focused);
+    assert_status_consistent(&s);
+    assert!(window_by_id(&s, 1).focused);
+    assert!(!window_by_id(&s, 2).focused);
 
     // Keyboard event must reach the focused window (evdev 30 = KEY_A).
     send_control(&h.control, "key 30 down");
@@ -290,13 +343,17 @@ fn window_lifecycle_focus_keyboard_move_and_close() {
     send_control(&h.control, "key 15 down"); // KEY_TAB
     send_control(&h.control, "key 15 up");
     send_control(&h.control, "key 125 up");
-    wait_status(&h.status, Duration::from_secs(5), |s| {
+    let s = wait_status(&h.status, Duration::from_secs(5), |s| {
         s.focused_id == Some(2)
     });
+    assert_status_consistent(&s);
+    assert!(window_by_id(&s, 2).focused);
+    assert!(!window_by_id(&s, 1).focused);
 
     // Super+Right moves the focused window by config.move_step (40px).
     let before = read_status(&h.status).unwrap();
-    let before_x = before.windows_info[1].x;
+    assert_status_consistent(&before);
+    let before_x = window_by_id(&before, 2).x;
     send_control(&h.control, "key 125 down");
     send_control(&h.control, "key 106 down"); // KEY_RIGHT
     send_control(&h.control, "key 106 up");
@@ -384,7 +441,10 @@ fn window_lifecycle_focus_keyboard_move_and_close() {
     }
     assert!(exited, "closed client should exit");
     let s = wait_status(&h.status, Duration::from_secs(5), |s| s.windows == 1);
-    assert_eq!(s.windows_info[0].title, "Window Two");
+    assert_status_consistent(&s);
+    assert_eq!(window_by_id(&s, 2).title, "Window Two");
+    assert_eq!(s.focused_id, Some(2));
+    assert!(window_by_id(&s, 2).focused);
 
     // Second client is still alive.
     assert!(client2.try_wait_exit().is_none());
@@ -722,6 +782,7 @@ fn client_disconnect_removes_window_and_refocuses() {
     );
     wait_file_contains(&log2, "configured", Duration::from_secs(10));
     let s = wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 2);
+    assert_status_consistent(&s);
     assert_eq!(s.focused_id, Some(2));
 
     // Killing a client without a close request must remove its window and
@@ -731,8 +792,9 @@ fn client_disconnect_removes_window_and_refocuses() {
     let s = wait_status(&h.status, Duration::from_secs(10), |s| {
         s.windows == 1 && s.focused_id == Some(1)
     });
-    assert_eq!(s.windows_info[0].title, "Keep One");
-    assert!(s.windows_info[0].focused);
+    assert_status_consistent(&s);
+    assert_eq!(window_by_id(&s, 1).title, "Keep One");
+    assert!(window_by_id(&s, 1).focused);
     assert!(
         client1.0.try_wait().unwrap().is_none(),
         "unrelated client must stay alive"
@@ -745,5 +807,197 @@ fn client_disconnect_removes_window_and_refocuses() {
     send_control(&h.control, "key 125 up");
     wait_file_contains(&log1, "close", Duration::from_secs(5));
     let s = wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 0);
+    assert_status_consistent(&s);
     assert_eq!(s.focused_id, None);
+    let log1_text = std::fs::read_to_string(&log1).unwrap_or_default();
+    assert!(
+        !log1_text.contains("key 16 pressed"),
+        "Super+Q press must not be forwarded to the client: {log1_text}"
+    );
+    assert!(
+        !log1_text.contains("key 16 released"),
+        "Super+Q release must not be forwarded to the client: {log1_text}"
+    );
+}
+
+#[test]
+fn keyboard_shortcuts_modifiers_and_normal_keys() {
+    let h = Harness::start("keyboard", "1024x768");
+    let (_client1, log1) = h.client(
+        &[
+            "--title", "Key One", "--app-id", "key-one", "--width", "400", "--height", "300",
+        ],
+        "k1.log",
+    );
+    wait_file_contains(&log1, "configured", Duration::from_secs(10));
+    wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 1);
+    let (_client2, log2) = h.client(
+        &[
+            "--title", "Key Two", "--app-id", "key-two", "--width", "400", "--height", "300",
+        ],
+        "k2.log",
+    );
+    wait_file_contains(&log2, "configured", Duration::from_secs(10));
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 2);
+    assert_status_consistent(&s);
+    assert_eq!(s.focused_id, Some(2));
+
+    // Normal keys are forwarded with Linux evdev keycodes: KEY_A = 30.
+    send_control(&h.control, "key 30 down");
+    send_control(&h.control, "key 30 up");
+    wait_file_contains(&log2, "key 30 pressed", Duration::from_secs(5));
+    wait_file_contains(&log2, "key 30 released", Duration::from_secs(5));
+
+    // Several keys pressed and released in sequence keep their order.
+    send_control(&h.control, "key 30 down"); // A
+    send_control(&h.control, "key 48 down"); // B
+    send_control(&h.control, "key 48 up");
+    send_control(&h.control, "key 30 up");
+    wait_file_contains(&log2, "key 48 released", Duration::from_secs(5));
+    let text2 = std::fs::read_to_string(&log2).unwrap();
+    let last = |needle: &str| {
+        text2
+            .rfind(needle)
+            .unwrap_or_else(|| panic!("missing {needle}"))
+    };
+    assert!(last("key 30 pressed") < last("key 48 pressed"));
+    assert!(last("key 48 pressed") < last("key 48 released"));
+    assert!(last("key 48 released") < last("key 30 released"));
+
+    // Super+Tab switches focus to window 1 and is consumed by the compositor.
+    send_control(&h.control, "key 125 down"); // KEY_LEFTMETA
+    send_control(&h.control, "key 15 down"); // KEY_TAB
+    send_control(&h.control, "key 15 up");
+    send_control(&h.control, "key 125 up");
+    let s = wait_status(&h.status, Duration::from_secs(5), |s| {
+        s.focused_id == Some(1)
+    });
+    assert_status_consistent(&s);
+    let t1 = std::fs::read_to_string(&log1).unwrap_or_default();
+    let t2 = std::fs::read_to_string(&log2).unwrap_or_default();
+    assert!(
+        !t1.contains("key 15") && !t2.contains("key 15"),
+        "Super+Tab must not forward Tab: k1={t1:?} k2={t2:?}"
+    );
+
+    // Super+Right moves window 1 by move_step (40 px) and is consumed.
+    let before_x = window_by_id(&read_status(&h.status).unwrap(), 1).x;
+    send_control(&h.control, "key 125 down");
+    send_control(&h.control, "key 106 down"); // KEY_RIGHT
+    send_control(&h.control, "key 106 up");
+    send_control(&h.control, "key 125 up");
+    let s = wait_status(&h.status, Duration::from_secs(5), |s| {
+        s.windows_info
+            .iter()
+            .find(|w| w.id == 1)
+            .map(|w| w.x == before_x + 40)
+            .unwrap_or(false)
+    });
+    assert_status_consistent(&s);
+    let t1 = std::fs::read_to_string(&log1).unwrap_or_default();
+    assert!(
+        !t1.contains("key 106"),
+        "Super+Right must not forward Right: {t1:?}"
+    );
+
+    // After Super is released, Q is a normal key again (no stale modifier).
+    send_control(&h.control, "key 16 down"); // KEY_Q
+    send_control(&h.control, "key 16 up");
+    wait_file_contains(&log1, "key 16 pressed", Duration::from_secs(5));
+    wait_file_contains(&log1, "key 16 released", Duration::from_secs(5));
+
+    // Super+Q closes the focused window and its press/release are consumed.
+    send_control(&h.control, "key 125 down");
+    send_control(&h.control, "key 16 down");
+    send_control(&h.control, "key 16 up");
+    send_control(&h.control, "key 125 up");
+    wait_file_contains(&log1, "close", Duration::from_secs(5));
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| {
+        s.windows == 1 && s.focused_id == Some(2)
+    });
+    assert_status_consistent(&s);
+    let t1 = std::fs::read_to_string(&log1).unwrap_or_default();
+    assert_eq!(
+        t1.matches("key 16 pressed").count(),
+        1,
+        "only the normal Q press may reach the client: {t1:?}"
+    );
+    assert_eq!(
+        t1.matches("key 16 released").count(),
+        1,
+        "only the normal Q release may reach the client: {t1:?}"
+    );
+}
+
+#[test]
+fn status_focus_is_consistent_across_window_lifecycle() {
+    let h = Harness::start("focus-consistency", "1024x768");
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| {
+        s.backend == "headless"
+    });
+    assert_status_consistent(&s);
+    assert_eq!(s.focused_id, None);
+    assert!(s.windows_info.is_empty());
+
+    let (_c1, log1) = h.client(
+        &[
+            "--title",
+            "Consistency One",
+            "--app-id",
+            "consistency-one",
+            "--width",
+            "400",
+            "--height",
+            "300",
+        ],
+        "f1.log",
+    );
+    wait_file_contains(&log1, "configured", Duration::from_secs(10));
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 1);
+    assert_status_consistent(&s);
+    assert_eq!(s.focused_id, Some(1));
+
+    let (mut c2, log2) = h.client(
+        &[
+            "--title",
+            "Consistency Two",
+            "--app-id",
+            "consistency-two",
+            "--width",
+            "400",
+            "--height",
+            "300",
+        ],
+        "f2.log",
+    );
+    wait_file_contains(&log2, "configured", Duration::from_secs(10));
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 2);
+    assert_status_consistent(&s);
+    assert_eq!(s.focused_id, Some(2));
+
+    for id in [1u64, 2, 1, 2] {
+        send_control(&h.control, &format!("focus {id}"));
+        let s = wait_status(&h.status, Duration::from_secs(5), |s| {
+            s.focused_id == Some(id)
+        });
+        assert_status_consistent(&s);
+    }
+
+    // Kill the focused window: focus falls back to the remaining window.
+    let _ = c2.0.kill();
+    let _ = c2.0.wait();
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| {
+        s.windows == 1 && s.focused_id == Some(1)
+    });
+    assert_status_consistent(&s);
+
+    // Close the last window with Super+Q: focused_id must become None.
+    send_control(&h.control, "key 125 down");
+    send_control(&h.control, "key 16 down");
+    send_control(&h.control, "key 16 up");
+    send_control(&h.control, "key 125 up");
+    let s = wait_status(&h.status, Duration::from_secs(10), |s| s.windows == 0);
+    assert_status_consistent(&s);
+    assert_eq!(s.focused_id, None);
+    assert_eq!(s.focus, None);
 }

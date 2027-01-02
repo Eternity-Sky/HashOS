@@ -63,9 +63,10 @@ chmod +x "$WORK/config/hooks/normal/*.chroot" 2>/dev/null || true
 # Use the same pinned rustup toolchain as CI (Debian 13's rustc 1.85 is too old
 # for calloop 0.14 / wayland-protocols 0.32, which need Rust 1.86+).
 RUST_TOOLCHAIN="${HASH_RUST_TOOLCHAIN:-1.101.0}"
-log "installing Rust toolchain $RUST_TOOLCHAIN"
 export RUSTUP_HOME="${RUSTUP_HOME:-/root/.rustup}"
 export CARGO_HOME="${CARGO_HOME:-/root/.cargo}"
+export PATH="$CARGO_HOME/bin:$PATH"
+log "installing Rust toolchain $RUST_TOOLCHAIN"
 if ! command -v rustup >/dev/null 2>&1; then
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
         sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" \
@@ -74,9 +75,12 @@ else
     rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
         >> "$OUT_DIR/rustup-install.log" 2>&1 || { log "rustup toolchain install failed"; cat "$OUT_DIR/rustup-install.log"; exit 1; }
 fi
-export PATH="$CARGO_HOME/bin:$PATH"
 export RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN"
+rustup default "$RUST_TOOLCHAIN" >> "$OUT_DIR/rustup-install.log" 2>&1 || true
+log "rustc path: $(command -v rustc || echo missing)"
+log "cargo path: $(command -v cargo || echo missing)"
 log "rust: $(rustc --version 2>/dev/null || echo unknown)"
+log "cargo: $(cargo --version 2>/dev/null || echo unknown)"
 if ! rustc --version 2>/dev/null | grep -q "rustc $RUST_TOOLCHAIN "; then
     log "expected rustc $RUST_TOOLCHAIN, got $(rustc --version 2>/dev/null || echo unknown)"
     exit 1

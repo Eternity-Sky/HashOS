@@ -62,7 +62,7 @@ use smithay::{
         shm::{ShmHandler, ShmState},
     },
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -120,6 +120,9 @@ pub struct HashWm {
     pub wm: WmState,
     pub window_ids: HashMap<Window, u64>,
     pub windows: Vec<(u64, Window)>,
+    /// XKB keycodes whose press was consumed by a compositor shortcut; their
+    /// matching release must also be consumed so clients never see half a key.
+    pub intercepted_keys: HashSet<u32>,
     pub pointer_location: Point<f64, Logical>,
 
     pub dirty: bool,
@@ -221,6 +224,7 @@ impl HashWm {
             wm,
             window_ids: HashMap::new(),
             windows: Vec::new(),
+            intercepted_keys: HashSet::new(),
             pointer_location: (size.0 as f64 / 2.0, size.1 as f64 / 2.0).into(),
             dirty: true,
             frames: 0,
@@ -700,12 +704,18 @@ impl HashWm {
     }
 
     /// Handle a keyboard key (used by libinput and control channel).
+    ///
+    /// `keycode` is a Linux evdev keycode (the same value libinput reports and
+    /// the control channel accepts). Smithay/xkbcommon `Keycode` uses XKB
+    /// keycodes, which are offset by 8 from evdev keycodes; Smithay subtracts
+    /// 8 again when it forwards key events to wl_keyboard clients.
     pub fn handle_keyboard(&mut self, keycode: u32, state: KeyState, time: u32) {
         let serial = SERIAL_COUNTER.next_serial();
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
-        let xkb_keycode = smithay::input::keyboard::Keycode::new(keycode);
+        let xkb_keycode = smithay::input::keyboard::Keycode::new(keycode + 8);
+        let xkb_raw = xkb_keycode.raw();
         let result = keyboard.input::<(), _>(
             self,
             xkb_keycode,
@@ -716,9 +726,15 @@ impl HashWm {
                 if state == KeyState::Pressed && mods.logo {
                     let sym = keysym.modified_sym().raw();
                     if let Some(cmd) = data.shortcut_for_sym(sym) {
+                        data.intercepted_keys.insert(xkb_raw);
                         data.run_shortcut(cmd, serial);
                         return FilterResult::Intercept(());
                     }
+                }
+                // Consume the release of a key whose press was consumed by a
+                // shortcut, so the focused client never receives a lone release.
+                if state == KeyState::Released && data.intercepted_keys.remove(&xkb_raw) {
+                    return FilterResult::Intercept(());
                 }
                 FilterResult::Forward
             },

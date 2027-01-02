@@ -4,13 +4,15 @@
 # Runs inside a Debian 13 environment (container, chroot or VM). It:
 #   1. checks OS release is Debian 13 (trixie)
 #   2. refreshes APT and installs the base dependency set
-#   3. verifies toolchain + systemd/D-Bus/Wayland base packages
-#   4. installs the pinned rustup toolchain and builds/tests the workspace
+#   3. installs the pinned rustup toolchain (Debian 13's rustc 1.85 is too old)
+#   4. verifies toolchain + systemd/D-Bus/Wayland base packages
 #   5. writes traceable logs and a package manifest to LOG_DIR
+#   6. builds and tests the Rust workspace with the pinned toolchain
 #
 # Usage: build/debian/verify-env.sh [LOG_DIR]
 # Environment:
-#   HASH_SKIP_APT=1   skip apt-get install (offline re-run of build checks)
+#   HASH_SKIP_APT=1        skip apt-get install (offline re-run of build checks)
+#   HASH_RUST_TOOLCHAIN    override the pinned rustup toolchain (default 1.101.0)
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -41,6 +43,10 @@ cp /etc/os-release "$LOG_DIR/os-release.txt"
 # 2. APT base dependencies --------------------------------------------------
 RUST_TOOLCHAIN="${HASH_RUST_TOOLCHAIN:-1.101.0}"
 
+# Debian 13's packaged cargo/rustc is 1.85.1. calloop 0.14 and
+# wayland-protocols 0.32 require Rust 1.86+, so the distribution toolchain is
+# intentionally not installed/used; the pinned rustup toolchain is installed
+# below and used for every build and test step.
 BASE_PACKAGES=(
     build-essential git ca-certificates curl
     pkg-config cmake
@@ -65,17 +71,69 @@ else
     log "HASH_SKIP_APT=1: skipping apt-get"
 fi
 
-# 3. Toolchain and system dependency evidence -------------------------------
+# 3. Rust toolchain: pinned rustup toolchain --------------------------------
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+export PATH="$CARGO_HOME/bin:$PATH"
+
+log "installing pinned rustup toolchain $RUST_TOOLCHAIN (RUSTUP_HOME=$RUSTUP_HOME CARGO_HOME=$CARGO_HOME)"
+if ! command -v rustup >/dev/null 2>&1; then
+    if ! curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+        sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" \
+            > "$LOG_DIR/rustup-install.log" 2>&1; then
+        log "rustup install failed"
+        cat "$LOG_DIR/rustup-install.log" || true
+        exit 1
+    fi
+else
+    rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+        >> "$LOG_DIR/rustup-install.log" 2>&1 || {
+        log "rustup toolchain install failed"
+        cat "$LOG_DIR/rustup-install.log" || true
+        exit 1
+    }
+fi
+export RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN"
+# Make the pinned toolchain the active one for every child process.
+rustup default "$RUST_TOOLCHAIN" >> "$LOG_DIR/rustup-install.log" 2>&1 || true
+
+RUSTC_BIN="$(command -v rustc || true)"
+CARGO_BIN="$(command -v cargo || true)"
+log "rustc path: ${RUSTC_BIN:-missing}"
+log "cargo path: ${CARGO_BIN:-missing}"
+[ -n "$RUSTC_BIN" ] || fail "rustc not found after rustup install"
+[ -n "$CARGO_BIN" ] || fail "cargo not found after rustup install"
+case "$RUSTC_BIN" in
+    "$CARGO_HOME"/bin/*) ;;
+    *) fail "rustc is not from the pinned rustup toolchain ($CARGO_HOME/bin): $RUSTC_BIN" ;;
+esac
+case "$CARGO_BIN" in
+    "$CARGO_HOME"/bin/*) ;;
+    *) fail "cargo is not from the pinned rustup toolchain ($CARGO_HOME/bin): $CARGO_BIN" ;;
+esac
+RUSTC_VERSION="$(rustc --version)"
+CARGO_VERSION="$(cargo --version)"
+log "rustc: $RUSTC_VERSION"
+log "cargo: $CARGO_VERSION"
+case "$RUSTC_VERSION" in
+    "rustc $RUST_TOOLCHAIN "*) ;;
+    *) fail "expected rustc $RUST_TOOLCHAIN, got $RUSTC_VERSION" ;;
+esac
+rustup show active-toolchain | tee "$LOG_DIR/rust-toolchain.txt"
+
+# 4. Toolchain and system dependency evidence -------------------------------
 {
-    echo "== rustc =="; rustc --version
-    echo "== cargo =="; cargo --version
-    echo "== systemd =="; systemctl --version | head -1 || true
-    echo "== dbus =="; dbus-daemon --version | head -1 || true
-    echo "== wayland =="; pkg-config --modversion wayland-server wayland-client 2>&1 || true
-    echo "== xkbcommon =="; pkg-config --modversion xkbcommon 2>&1 || true
-    echo "== libdrm =="; pkg-config --modversion libdrm 2>&1 || true
-    echo "== gbm =="; pkg-config --modversion gbm 2>&1 || true
-    echo "== libinput =="; pkg-config --modversion libinput 2>&1 || true
+    echo "== rustup == "; rustup --version
+    echo "== active toolchain == "; rustup show active-toolchain
+    echo "== rustc == "; rustc --version
+    echo "== cargo == "; cargo --version
+    echo "== systemd == "; systemctl --version | head -1 || true
+    echo "== dbus == "; dbus-daemon --version | head -1 || true
+    echo "== wayland == "; pkg-config --modversion wayland-server wayland-client 2>&1 || true
+    echo "== xkbcommon == "; pkg-config --modversion xkbcommon 2>&1 || true
+    echo "== libdrm == "; pkg-config --modversion libdrm 2>&1 || true
+    echo "== gbm == "; pkg-config --modversion gbm 2>&1 || true
+    echo "== libinput == "; pkg-config --modversion libinput 2>&1 || true
 } | tee "$LOG_DIR/system-deps.log"
 
 # Package manifest for traceability
@@ -85,28 +143,14 @@ if command -v dpkg-query >/dev/null 2>&1; then
     log "package manifest entries: $(wc -l < "$LOG_DIR/packages.tsv")"
 fi
 
-# 4. Build and test workspace with a pinned rustup toolchain ------------------
-# Debian 13 ships rustc 1.85, but calloop 0.14 / wayland-protocols 0.32 need
-# Rust 1.86+. Install the same pinned rustup toolchain used by CI and ISO
-# builds instead of the distribution cargo/rustc.
-log "installing pinned rustup toolchain $RUST_TOOLCHAIN"
-export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
-if ! curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-    sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" \
-        > "$LOG_DIR/rustup-install.log" 2>&1; then
-    log "rustup install failed"
-    cat "$LOG_DIR/rustup-install.log" || true
-    exit 1
-fi
-export PATH="$CARGO_HOME/bin:$PATH"
-log "rust: $(rustc --version)"
-if ! rustc --version | grep -q "rustc $RUST_TOOLCHAIN "; then
-    fail "expected rustc $RUST_TOOLCHAIN, got $(rustc --version)"
-fi
+# 5. Build and test workspace with the pinned rustup toolchain --------------
 log "cargo build/test in $REPO_ROOT/rust"
 (
+    set -euo pipefail
     cd "$REPO_ROOT/rust"
+    # Explicitly keep the pinned toolchain in the child shell.
+    export RUSTUP_HOME CARGO_HOME PATH RUSTUP_TOOLCHAIN
+    echo "cargo from: $(command -v cargo)"
     cargo --version
     cargo build --workspace --examples --locked 2>&1 | tee "$LOG_DIR/cargo-build.log"
     cargo test --workspace --locked 2>&1 | tee "$LOG_DIR/cargo-test.log"
