@@ -39,7 +39,7 @@ pub fn setup_control(
                 let _ = data.display_handle.flush_clients();
             }
         })
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     thread::Builder::new()
         .name("hashwm-control".into())
@@ -63,7 +63,7 @@ pub fn setup_control(
                 });
             }
         })
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     Ok(())
 }

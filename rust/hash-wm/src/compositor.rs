@@ -308,10 +308,7 @@ impl HashWm {
         let stride = self.screen.stride();
         let data = unsafe { self.screen.data() };
         if data.is_null() {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "null pixman buffer",
-            ));
+            return Err(std::io::Error::other("null pixman buffer"));
         }
         let mut rgb = Vec::with_capacity(width * height * 3);
         for y in 0..height {
@@ -650,36 +647,38 @@ impl HashWm {
         let serial = SERIAL_COUNTER.next_serial();
         let location = self.pointer_location;
         let pointer = self.seat.get_pointer();
-        if state == ButtonState::Pressed {
-            if !pointer.as_ref().map(|p| p.is_grabbed()).unwrap_or(false) {
-                let layer_under = self.layer_surface_at(location).and_then(|(surface, _)| {
-                    let map = layer_map_for_output(&self.output);
-                    map.layer_for_surface(&surface, WindowSurfaceType::TOPLEVEL)
-                        .map(|l| {
-                            l.can_receive_keyboard_focus()
-                                .then(|| l.wl_surface().clone())
-                        })
-                });
-                if let Some(layer_hit) = layer_under {
+        if state == ButtonState::Pressed
+            && !pointer.as_ref().map(|p| p.is_grabbed()).unwrap_or(false)
+        {
+            let layer_under = self.layer_surface_at(location).and_then(|(surface, _)| {
+                let map = layer_map_for_output(&self.output);
+                map.layer_for_surface(&surface, WindowSurfaceType::TOPLEVEL)
+                    .map(|l| {
+                        l.can_receive_keyboard_focus()
+                            .then(|| l.wl_surface().clone())
+                    })
+            });
+            match layer_under {
+                Some(Some(layer_surface)) => {
                     // A layer surface is under the pointer: focus it only when
                     // it asks for keyboard interactivity, never a window behind it.
-                    if let Some(layer_surface) = layer_hit {
-                        if let Some(keyboard) = self.seat.get_keyboard() {
-                            keyboard.set_focus(self, Some(layer_surface), serial);
-                        }
-                    }
-                } else if let Some((window, _)) = self
-                    .space
-                    .element_under(location)
-                    .map(|(w, l)| (w.clone(), l))
-                {
-                    if let Some(id) = self.window_ids.get(&window).copied() {
-                        if self.wm.focus_window(id) {
-                            self.apply_focus(serial);
-                        }
-                    }
-                } else {
                     if let Some(keyboard) = self.seat.get_keyboard() {
+                        keyboard.set_focus(self, Some(layer_surface), serial);
+                    }
+                }
+                Some(None) => {}
+                None => {
+                    if let Some((window, _)) = self
+                        .space
+                        .element_under(location)
+                        .map(|(w, l)| (w.clone(), l))
+                    {
+                        if let Some(id) = self.window_ids.get(&window).copied() {
+                            if self.wm.focus_window(id) {
+                                self.apply_focus(serial);
+                            }
+                        }
+                    } else if let Some(keyboard) = self.seat.get_keyboard() {
                         keyboard.set_focus(self, None::<WlSurface>, serial);
                     }
                 }
@@ -914,11 +913,9 @@ impl CompositorHandler for HashWm {
 
         // Popups.
         self.popups.commit(surface);
-        if let Some(popup) = self.popups.find_popup(&root) {
-            if let PopupKind::Xdg(ref xdg) = popup {
-                if !xdg.is_initial_configure_sent() {
-                    let _ = xdg.send_configure();
-                }
+        if let Some(PopupKind::Xdg(xdg)) = self.popups.find_popup(&root) {
+            if !xdg.is_initial_configure_sent() {
+                let _ = xdg.send_configure();
             }
         }
 

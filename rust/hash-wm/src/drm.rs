@@ -209,7 +209,7 @@ pub fn run_drm(
                 }
             },
         )
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     loop_handle
         .insert_source(
@@ -220,9 +220,7 @@ pub fn run_drm(
                     display
                         .get_mut()
                         .dispatch_clients(&mut data.state)
-                        .map_err(|e| {
-                            std::io::Error::new(std::io::ErrorKind::Other, e.to_string())
-                        })?;
+                        .map_err(|e| std::io::Error::other(e.to_string()))?;
                 }
                 data.state.cleanup_dead();
                 if data.state.dirty {
@@ -232,7 +230,7 @@ pub fn run_drm(
                 Ok(PostAction::Continue)
             },
         )
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     // libseat session events (VT switch / pause).
     loop_handle
@@ -254,7 +252,7 @@ pub fn run_drm(
                 }
             },
         )
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     // DRM events (vblank / errors).
     loop_handle
@@ -265,7 +263,7 @@ pub fn run_drm(
                 DrmEvent::Error(err) => log::warn!("drm event error: {err}"),
             },
         )
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     // libinput (udev, libseat device access).
     let mut libinput =
@@ -282,7 +280,7 @@ pub fn run_drm(
             }
             let _ = data.display_handle.flush_clients();
         })
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     if let Some(control_path) = &opts.control_path {
         crate::control::setup_control(control_path, &loop_handle)?;

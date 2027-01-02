@@ -68,7 +68,7 @@ pub fn run_headless(
                 }
             },
         )
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     loop_handle
         .insert_source(
@@ -79,9 +79,7 @@ pub fn run_headless(
                     display
                         .get_mut()
                         .dispatch_clients(&mut data.state)
-                        .map_err(|e| {
-                            std::io::Error::new(std::io::ErrorKind::Other, e.to_string())
-                        })?;
+                        .map_err(|e| std::io::Error::other(e.to_string()))?;
                 }
                 data.state.cleanup_dead();
                 if data.state.dirty {
@@ -91,7 +89,7 @@ pub fn run_headless(
                 Ok(PostAction::Continue)
             },
         )
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     if let Some(control_path) = &opts.control_path {
         crate::control::setup_control(control_path, &loop_handle)?;

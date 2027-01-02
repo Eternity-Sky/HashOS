@@ -142,11 +142,15 @@ mod tests {
 
     #[test]
     fn rejects_bad_size_and_color() {
-        let mut cfg = WmConfig::default();
-        cfg.window_width = 10;
+        let cfg = WmConfig {
+            window_width: 10,
+            ..WmConfig::default()
+        };
         assert!(cfg.validate().is_err());
-        let mut cfg = WmConfig::default();
-        cfg.background = "blue".into();
+        let cfg = WmConfig {
+            background: "blue".into(),
+            ..WmConfig::default()
+        };
         assert!(cfg.validate().is_err());
     }
 
