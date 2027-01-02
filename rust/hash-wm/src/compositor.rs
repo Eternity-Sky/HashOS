@@ -652,7 +652,12 @@ impl HashWm {
         if state == ButtonState::Pressed
             && !pointer.as_ref().map(|p| p.is_grabbed()).unwrap_or(false)
         {
-            eprintln!("BTN loc={:?} layer_under_some={} elem_under={}", location, self.layer_surface_at(location).is_some(), self.space.element_under(location).is_some());
+            eprintln!(
+                "BTN loc={:?} layer_under_some={} elem_under={}",
+                location,
+                self.layer_surface_at(location).is_some(),
+                self.space.element_under(location).is_some()
+            );
             let layer_under = self.layer_surface_at(location).and_then(|(surface, _)| {
                 let map = layer_map_for_output(&self.output);
                 map.layer_for_surface(&surface, WindowSurfaceType::TOPLEVEL)
