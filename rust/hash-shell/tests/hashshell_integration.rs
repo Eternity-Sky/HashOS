@@ -210,6 +210,7 @@ fn hashshell_panel_background_and_launcher() {
     // Compositor reports the two layer surfaces with the right layers/geometry.
     let wm = wait_json(&s.wm_status, Duration::from_secs(10), |v| {
         if !(v["layer_background"] == 1 && v["layer_top"] == 1 && v["layer_overlay"] == 0) {
+            eprintln!("WM STATUS: {v}");
             return false;
         }
         v["layer_info"]
@@ -220,6 +221,11 @@ fn hashshell_panel_background_and_launcher() {
                     .find(|l| l["namespace"] == "hash-shell-background")
             })
             .map(|bg| {
+                if !(bg["width"].as_i64().unwrap_or(0) > 0
+                    && bg["height"].as_i64().unwrap_or(0) > 0)
+                {
+                    eprintln!("BG LAYER: {bg}");
+                }
                 bg["width"].as_i64().unwrap_or(0) > 0 && bg["height"].as_i64().unwrap_or(0) > 0
             })
             .unwrap_or(false)
