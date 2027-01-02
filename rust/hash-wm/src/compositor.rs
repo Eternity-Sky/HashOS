@@ -355,7 +355,8 @@ impl HashWm {
         let mut layer_top = 0;
         let mut layer_overlay = 0;
         {
-            let map = layer_map_for_output(&self.output);
+            let mut map = layer_map_for_output(&self.output);
+            map.arrange();
             for layer in map.layers() {
                 let name = match layer.layer() {
                     WlrLayer::Background => {

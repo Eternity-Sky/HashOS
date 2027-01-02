@@ -96,6 +96,14 @@ fn pixel(rgb: &[u8], w: usize, x: usize, y: usize) -> [u8; 3] {
     [rgb[i], rgb[i + 1], rgb[i + 2]]
 }
 
+fn wait_file(path: &Path, timeout: Duration) {
+    let start = Instant::now();
+    while !path.exists() && start.elapsed() < timeout {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(path.exists(), "missing file {}", path.display());
+}
+
 fn wait_json<F: Fn(&Value) -> bool>(path: &Path, timeout: Duration, pred: F) -> Value {
     let start = Instant::now();
     let mut last = Value::Null;
@@ -231,7 +239,7 @@ fn hashshell_panel_background_and_launcher() {
     // Screenshot: panel pixels use the light theme surface color, desktop uses background.
     let shot = s.dir.join("shell-light.ppm");
     send_control(&s.control, &format!("screenshot {}", shot.display()));
-    assert!(shot.exists());
+    wait_file(&shot, Duration::from_secs(5));
     let (w, h, rgb) = parse_ppm(&shot);
     assert_eq!((w, h), (1024, 640));
     assert_eq!(
@@ -270,6 +278,7 @@ fn hashshell_panel_background_and_launcher() {
     // Overlay screenshot: the card is drawn over the dimmed desktop.
     let shot2 = s.dir.join("launcher.ppm");
     send_control(&s.control, &format!("screenshot {}", shot2.display()));
+    wait_file(&shot2, Duration::from_secs(5));
     let (w, _, rgb2) = parse_ppm(&shot2);
     let card_pixel = pixel(&rgb2, w, 512, 320);
     assert_eq!(
@@ -304,6 +313,7 @@ fn hashshell_dark_theme_and_cjk_status() {
 
     let shot = s.dir.join("shell-dark.ppm");
     send_control(&s.control, &format!("screenshot {}", shot.display()));
+    wait_file(&shot, Duration::from_secs(5));
     let (w, _, rgb) = parse_ppm(&shot);
     assert_eq!(
         pixel(&rgb, w, 512, 18),
