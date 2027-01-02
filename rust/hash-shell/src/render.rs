@@ -291,11 +291,11 @@ pub fn render_overlay(
 pub fn pixmap_to_argb(pixmap: &Pixmap) -> Vec<u8> {
     let data = pixmap.data();
     let mut out = vec![0u8; data.len()];
-    for (src, dst) in data.chunks_exact(4).zip(out.chunks_exact_mut(4)) {
-        dst[0] = src[2]; // B
-        dst[1] = src[1]; // G
-        dst[2] = src[0]; // R
-        dst[3] = src[3]; // A
+    for i in (0..data.len()).step_by(4) {
+        out[i] = data[i + 2]; // B
+        out[i + 1] = data[i + 1]; // G
+        out[i + 2] = data[i]; // R
+        out[i + 3] = data[i + 3]; // A
     }
     out
 }

@@ -695,10 +695,8 @@ impl Dispatch<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1, LayerRole> for ShellUi 
                     LayerRole::Overlay => state.redraw_overlay(qh),
                 }
             }
-            zwlr_layer_surface_v1::Event::Closed => {
-                if *role == LayerRole::Overlay {
-                    state.close_overlay(qh);
-                }
+            zwlr_layer_surface_v1::Event::Closed if *role == LayerRole::Overlay => {
+                state.close_overlay(qh);
             }
             _ => {}
         }
