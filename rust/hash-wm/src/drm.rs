@@ -8,10 +8,7 @@ use crate::compositor::{CalloopData, ClientState, HashWm};
 use crate::config::WmConfig;
 use smithay::{
     backend::{
-        drm::{
-            DrmDevice, DrmDeviceFd, DrmDeviceNotifier, DrmEvent, DrmSurface, PlaneConfig,
-            PlaneState,
-        },
+        drm::{DrmDevice, DrmDeviceFd, DrmEvent, DrmSurface, PlaneConfig, PlaneState},
         input::{
             AbsolutePositionEvent, Event, InputBackend, InputEvent, KeyboardKeyEvent,
             PointerButtonEvent, PointerMotionEvent,
@@ -72,9 +69,9 @@ impl DrmPresent {
         let copy_w = width.min(w as usize) * 4;
         let copy_h = height.min(h as usize);
         {
+            let pitch = self.buffer.pitch() as usize;
             let mut mapping = self.device.map_dumb_buffer(&mut self.buffer)?;
             let dst: &mut [u8] = mapping.as_mut();
-            let pitch = self.buffer.pitch() as usize;
             for y in 0..copy_h {
                 let src_start = y * stride;
                 let dst_start = y * pitch;

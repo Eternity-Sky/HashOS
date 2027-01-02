@@ -889,7 +889,8 @@ impl CompositorHandler for HashWm {
         // Layer surface commit.
         let layer_match = {
             let map = layer_map_for_output(&self.output);
-            map.layers().find(|l| l.wl_surface() == &root).cloned()
+            let found = map.layers().find(|l| l.wl_surface() == &root).cloned();
+            found
         };
         if let Some(layer) = layer_match {
             let initial_configure_sent = with_states(layer.wl_surface(), |states| {
