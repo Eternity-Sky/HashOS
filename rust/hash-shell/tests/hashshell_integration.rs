@@ -220,8 +220,7 @@ fn hashshell_panel_background_and_launcher() {
                     .find(|l| l["namespace"] == "hash-shell-background")
             })
             .map(|bg| {
-                bg["width"].as_i64().unwrap_or(0) > 0
-                    && bg["height"].as_i64().unwrap_or(0) > 0
+                bg["width"].as_i64().unwrap_or(0) > 0 && bg["height"].as_i64().unwrap_or(0) > 0
             })
             .unwrap_or(false)
     });
