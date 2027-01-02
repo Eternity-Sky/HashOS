@@ -266,7 +266,7 @@ impl HashWm {
                         && state.anchor.anchored_horizontally()
                         && state.anchor.anchored_vertically()
                     {
-                        state.size = (self.output_size.0 as i32, self.output_size.1 as i32).into();
+                        state.size = Some(Size::from(self.output_size));
                     }
                 });
             }
@@ -923,7 +923,7 @@ impl CompositorHandler for HashWm {
                         && state.anchor.anchored_horizontally()
                         && state.anchor.anchored_vertically()
                     {
-                        state.size = (self.output_size.0 as i32, self.output_size.1 as i32).into();
+                        state.size = Some(Size::from(self.output_size));
                     }
                 });
             }
