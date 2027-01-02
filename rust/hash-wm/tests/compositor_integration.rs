@@ -33,7 +33,7 @@ struct ChildGuard(Child);
 
 impl ChildGuard {
     fn spawn(mut cmd: Command, label: &str) -> Self {
-        cmd.stdout(Stdio::null()).stderr(Stdio::piped());
+        cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
         let child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {label}: {e}"));
         ChildGuard(child)
     }
