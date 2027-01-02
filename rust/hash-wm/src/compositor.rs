@@ -252,6 +252,7 @@ impl HashWm {
     fn render_frame(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         self.space.refresh();
         self.popups.cleanup();
+        self.damage_tracker = OutputDamageTracker::from_output(&self.output);
         {
             let mut map = layer_map_for_output(&self.output);
             map.cleanup();
