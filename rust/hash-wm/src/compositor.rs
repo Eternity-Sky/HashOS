@@ -680,9 +680,8 @@ impl HashWm {
                 }
                 Some(None) => {}
                 None => {
-                    if let Some((window, loc)) = _eu.clone() {
-                        let window = window.clone();
-                        if let Some(id) = self.window_ids.get(&window).copied() {
+                    if let Some((window, _)) = _eu {
+                        if let Some(id) = self.window_ids.get(window).copied() {
                             let fw = self.wm.focus_window(id);
                             eprintln!(
                                 "   focus_window({}) = {} focus_after={:?}",
