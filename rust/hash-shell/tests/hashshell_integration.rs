@@ -33,7 +33,7 @@ struct ChildGuard(Child);
 
 impl ChildGuard {
     fn spawn(mut cmd: Command, label: &str) -> Self {
-        cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
+        cmd.stdout(Stdio::null()).stderr(Stdio::piped());
         let child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {label}: {e}"));
         ChildGuard(child)
     }
@@ -210,7 +210,6 @@ fn hashshell_panel_background_and_launcher() {
     // Compositor reports the two layer surfaces with the right layers/geometry.
     let wm = wait_json(&s.wm_status, Duration::from_secs(10), |v| {
         if !(v["layer_background"] == 1 && v["layer_top"] == 1 && v["layer_overlay"] == 0) {
-            eprintln!("WM STATUS: {v}");
             return false;
         }
         v["layer_info"]
@@ -221,11 +220,6 @@ fn hashshell_panel_background_and_launcher() {
                     .find(|l| l["namespace"] == "hash-shell-background")
             })
             .map(|bg| {
-                if !(bg["width"].as_i64().unwrap_or(0) > 0
-                    && bg["height"].as_i64().unwrap_or(0) > 0)
-                {
-                    eprintln!("BG LAYER: {bg}");
-                }
                 bg["width"].as_i64().unwrap_or(0) > 0 && bg["height"].as_i64().unwrap_or(0) > 0
             })
             .unwrap_or(false)
@@ -281,7 +275,18 @@ fn hashshell_panel_background_and_launcher() {
     });
     assert_eq!(shell["launcher_open"], true);
     let wm = wait_json(&s.wm_status, Duration::from_secs(10), |v| {
-        v["layer_overlay"] == 1
+        if v["layer_overlay"] != 1 {
+            return false;
+        }
+        v["layer_info"]
+            .as_array()
+            .and_then(|layers| {
+                layers
+                    .iter()
+                    .find(|l| l["namespace"] == "hash-shell-launcher")
+            })
+            .map(|l| l["width"].as_i64().unwrap_or(0) > 0)
+            .unwrap_or(false)
     });
     let overlay = wm["layer_info"]
         .as_array()
@@ -329,6 +334,14 @@ fn hashshell_dark_theme_and_cjk_status() {
     assert!(shell["cjk_glyph_ok"].is_boolean());
     let entries = shell["launcher_entries"].as_array().unwrap();
     assert_eq!(entries.len(), 2);
+
+    let _wm = wait_json(&s.wm_status, Duration::from_secs(10), |v| {
+        v["layer_info"]
+            .as_array()
+            .and_then(|layers| layers.iter().find(|l| l["namespace"] == "hash-shell-panel"))
+            .map(|p| p["width"].as_i64().unwrap_or(0) > 0)
+            .unwrap_or(false)
+    });
 
     let shot = s.dir.join("shell-dark.ppm");
     send_control(&s.control, &format!("screenshot {}", shot.display()));

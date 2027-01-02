@@ -378,13 +378,6 @@ impl HashWm {
                     }
                 };
                 let geo = map.layer_geometry(layer).unwrap_or_else(Rectangle::zero);
-                eprintln!(
-                    "SNAPSHOT LAYER: namespace={} geo={}x{} bbox={:?}",
-                    layer.namespace(),
-                    geo.size.w,
-                    geo.size.h,
-                    layer.bbox()
-                );
                 layer_info.push(LayerStatus {
                     namespace: layer.namespace().to_string(),
                     layer: name.to_string(),
@@ -901,13 +894,6 @@ impl CompositorHandler for HashWm {
             found
         };
         if let Some(layer) = layer_match {
-            let bbox = layer.bbox();
-            eprintln!(
-                "LAYER COMMIT: namespace={} bbox={}x{}",
-                layer.namespace(),
-                bbox.size.w,
-                bbox.size.h
-            );
             let initial_configure_sent = with_states(layer.wl_surface(), |states| {
                 states
                     .data_map
