@@ -14,7 +14,7 @@
 - 重启与分支方案：[docs/architecture/restart-plan.md](docs/architecture/restart-plan.md)
 - 运行模式：标准模式（完整视觉）与轻量模式（减少动画、阴影和非必要效果）共享同一套 HashTheme 设计语言，见 [ARCHITECTURE.md §11](docs/architecture/ARCHITECTURE.md)
 - 显示管理：greetd 负责会话管理与 PAM 调用，HashLogin 作为 greetd 的图形 greeter，见 [ARCHITECTURE.md §12](docs/architecture/ARCHITECTURE.md)
-- Rust 工具链固定为 `1.101.0`（`rust-toolchain.toml` 与 CI 一致）
+- Rust 工具链固定为 `1.101.0`（`rust-toolchain.toml`、CI、Debian 13 与 ISO 构建均通过 rustup 使用同一版本）；workspace 最低支持版本（MSRV）为 `1.86`，由 `rust/Cargo.toml` 的 `rust-version` 统一声明
 - 普通 CI 不接触长期 GPG 签名私钥；正式发布在隔离签名环境完成
 
 ## 文档索引

@@ -1,0 +1,17 @@
+[Unit]
+Description=HashOS runtime and log directories
+Documentation=file:///usr/local/bin/hashos-runtime-dirs
+After=live-config.service local-fs.target
+Wants=live-config.service
+Before=greetd.service hashos-verify.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/hashos-runtime-dirs
+TimeoutStartSec=30
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

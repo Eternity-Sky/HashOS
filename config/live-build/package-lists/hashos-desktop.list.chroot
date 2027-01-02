@@ -1,4 +1,4 @@
-# HashOS T1.3 live image package list.
+# HashOS T1.4 live image package list.
 # Explicit list because --apt-recommends false is used.
 live-boot
 live-config
@@ -36,11 +36,13 @@ libinput10
 libdrm2
 libseat1
 libudev1
+libpixman-1-0
 
-# Wayland compositor / placeholder session (NOT HashWM)
+# Official desktop: HashWM + HashShell (Rust binaries installed by build-iso.sh)
 greetd
-cage
+# foot: terminal application launched from HashShell; cage: debug fallback only
 foot
+cage
 
 # Audio / session services
 pipewire

@@ -23,11 +23,23 @@ jobs:
           {
             echo "## Debian 13 environment verification"
             echo '```'
-            cat build-logs/system-deps.log 2>/dev/null || true
+            if [ -f build-logs/system-deps.log ]; then
+              cat build-logs/system-deps.log
+            else
+              echo "system-deps.log not produced"
+            fi
             echo '```'
-            grep -E "test result|hash-theme compiled|verify-env" build-logs/debian-env.log 2>/dev/null | tail -20 || true
-            echo "Package manifest lines: $(wc -l < build-logs/packages.tsv 2>/dev/null || echo 0)"
-          } >> "$GITHUB_STEP_SUMMARY"
+            if [ -f build-logs/debian-env.log ]; then
+              grep -E "test result|compiled and tested|verify-env" build-logs/debian-env.log | tail -20 || true
+            else
+              echo "debian-env.log not produced"
+            fi
+            pkg_lines=0
+            if [ -f build-logs/packages.tsv ]; then
+              pkg_lines=$(wc -l < build-logs/packages.tsv)
+            fi
+            echo "Package manifest lines: ${pkg_lines}"
+          } >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
 
       - name: Archive logs and dependency manifest
         if: always()

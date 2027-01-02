@@ -21,6 +21,15 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Install Wayland/DRM build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config build-essential \
+            libwayland-dev libxkbcommon-dev libinput-dev libudev-dev \
+            libdrm-dev libseat-dev libpixman-1-dev libgbm-dev \
+            fontconfig fonts-noto-cjk fonts-dejavu-core
+
       - name: Cache cargo registry and target
         uses: Swatinem/rust-cache@v2
         with:
@@ -30,13 +39,33 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: cargo clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: |
+          mkdir -p target/ci-logs
+          set -o pipefail
+          cargo clippy --workspace --all-targets --locked -- -D warnings 2>&1 | tee target/ci-logs/clippy.log
 
       - name: cargo test (unit tests)
-        run: cargo test --workspace --lib --bins --locked
+        run: |
+          mkdir -p target/ci-logs
+          set -o pipefail
+          cargo test --workspace --lib --bins --locked 2>&1 | tee target/ci-logs/unit-test.log
+
+      - name: Build workspace binaries (for integration tests)
+        run: cargo build --workspace --bins --locked
 
       - name: cargo test (integration tests)
-        run: cargo test --workspace --tests --locked
+        run: |
+          mkdir -p target/ci-logs
+          set -o pipefail
+          cargo test --workspace --tests --locked -- --nocapture --test-threads=1 2>&1 | tee target/ci-logs/integration-test.log
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-failure-logs-${{ github.sha }}
+          path: rust/target/ci-logs/
+          retention-days: 7
 
       - name: Build baseline probe
         run: cargo build --release --workspace --examples --locked

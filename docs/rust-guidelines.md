@@ -8,7 +8,8 @@
 - 公共元数据（`version`、`edition`、`license`、`repository`）在 `[workspace.package]` 统一定义，crate 用 `workspace = true` 继承。
 - 依赖版本在 `[workspace.dependencies]` 统一管理，crate 只引用 workspace 版本，禁止各 crate 自行固定不同版本。
 - 当前直接依赖：`serde`（derive）、`thiserror`、`toml`、`log`。保持低依赖；确需新增依赖时先检查许可证（见 `scripts/check-licenses.py`）与体积影响，禁止为目录好看创建空 crate。
-- 工具链固定：`rust-toolchain.toml` = `1.101.0`（含 rustfmt/clippy）。
+- 工具链固定：`rust-toolchain.toml` = `1.101.0`（含 rustfmt/clippy）。CI、`build/debian/verify-env.sh` 和 `build/iso/build-iso.sh` 都通过 rustup 安装并使用这个固定版本；Debian 13 自带的 rustc 1.85 无法满足依赖的 1.86 要求。
+- 最低支持工具链（MSRV）：`1.86`，统一声明在 `rust/Cargo.toml` 的 `[workspace.package] rust-version`，各 crate 通过 `rust-version.workspace = true` 继承。依赖升级不得在未评估的情况下突破该版本；`calloop 0.14.5` 与 `wayland-protocols 0.32.13` 是当前的下限来源。
 - Release profile 启用 `opt-level = "s"`、`lto = true`、`codegen-units = 1`、`strip = true`，服务轻量化目标。
 
 ## 错误处理

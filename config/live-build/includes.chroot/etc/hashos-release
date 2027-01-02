@@ -1,4 +1,4 @@
 NAME=HashOS
-VERSION=T1.3-live
+VERSION=T1.4-live
 BASE=Debian 13 (trixie)
-DESKTOP_SESSION=placeholder (cage + foot; HashWM not included)
+DESKTOP_SESSION=hashos (HashWM + HashShell)

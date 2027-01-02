@@ -1,30 +1,42 @@
 #!/bin/bash
-# HashOS T1.3 live boot verification probe.
-# Runs as root from hashos-verify.service after graphical.target.
-# Writes machine-readable results to the serial console and /var/log/hashos/verify.log.
+# HashOS T1.4 live boot verification probe.
+# Runs as root from hashos-verify.service after runtime dirs, greetd and the
+# desktop session are available. Writes machine-readable results to the serial
+# console and /var/log/hashos/verify.log.
 set -u
 
 LOG_DIR=/var/log/hashos
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" 2>/dev/null || true
 LOG="$LOG_DIR/verify.log"
-: > "$LOG"
+: > "$LOG" 2>/dev/null || LOG=/tmp/hashos-verify.log
+: > "$LOG" 2>/dev/null || true
+
+STATE_DIR=/run/hashos
+WM_STATUS="$STATE_DIR/wm.json"
+SHELL_STATUS="$STATE_DIR/shell.json"
+PHASE_FILE="$STATE_DIR/session-phase.log"
+
+OUT=/dev/ttyS0
+if [ ! -c "$OUT" ] || [ ! -w "$OUT" ]; then
+    OUT=/dev/console
+fi
 
 out() {
     printf '%s\n' "$*" >> "$LOG"
-    # Prefer the serial port; /dev/console is the same device when
-    # console=ttyS0 is on the kernel command line, so write to one only.
-    if [ -c /dev/ttyS0 ] && [ -w /dev/ttyS0 ]; then
-        printf '%s\n' "$*" >> /dev/ttyS0 2>/dev/null || true
-    elif [ -c /dev/console ] && [ -w /dev/console ]; then
-        printf '%s\n' "$*" >> /dev/console 2>/dev/null || true
+    if [ -c "$OUT" ] && [ -w "$OUT" ]; then
+        printf '%s\n' "$*" >> "$OUT" 2>/dev/null || true
     fi
 }
 
 FAILED=0
 RESULT=""
+DESKTOP_OK=0
+WM_BACKEND=unknown
+EMITTED_LINES=0
 
 check() {
-    local name="$1"; shift
+    local name="$1"
+    shift
     if "$@" >/dev/null 2>&1; then
         RESULT="${RESULT}${name}=PASS,"
         out "CHECK ${name}=PASS"
@@ -35,9 +47,27 @@ check() {
     fi
 }
 
+# Echo new session phase markers (HASHOS_SESSION_BEGIN, HASHOS_WM_STARTED, ...)
+# from the session phase file to the serial console.
+emit_phase() {
+    [ -f "$PHASE_FILE" ] || return 0
+    local total line
+    total=$(wc -l < "$PHASE_FILE" 2>/dev/null || echo 0)
+    while [ "$EMITTED_LINES" -lt "$total" ]; do
+        EMITTED_LINES=$((EMITTED_LINES + 1))
+        line=$(sed -n "${EMITTED_LINES}p" "$PHASE_FILE" 2>/dev/null || true)
+        [ -n "$line" ] && out "$line"
+    done
+}
+
+session_failed() {
+    grep -q '^HASHOS_SESSION_FAILED=\|^HASHOS_SESSION_PANEL_TIMEOUT' "$PHASE_FILE" 2>/dev/null
+}
+
 wait_active() {
     local unit="$1" i
-    for i in $(seq 1 30); do
+    for i in $(seq 1 20); do
+        emit_phase
         systemctl is-active --quiet "$unit" && return 0
         sleep 1
     done
@@ -46,7 +76,8 @@ wait_active() {
 
 wait_proc() {
     local user="$1" comm="$2" i
-    for i in $(seq 1 20); do
+    for i in $(seq 1 30); do
+        emit_phase
         pgrep -u "$user" -x "$comm" >/dev/null 2>&1 && return 0
         sleep 1
     done
@@ -56,10 +87,10 @@ wait_proc() {
 wait_network() {
     local i state
     for i in $(seq 1 60); do
+        emit_phase
         state=$(nmcli -t -f STATE general 2>/dev/null | head -1 || true)
         case "$state" in
             connected*)
-                # Note: ip -br omits the "inet" keyword; use -o here.
                 ip -4 -o addr show scope global 2>/dev/null | grep -q 'inet ' && return 0
                 ;;
         esac
@@ -68,26 +99,188 @@ wait_network() {
     return 1
 }
 
+# Wait for the full desktop chain: HashWM process + Wayland socket + HashShell
+# process + panel/background layers + CJK font status. Exits early when the
+# session writes a failure marker, so diagnostics are not delayed.
+wait_desktop() {
+    local i wm shell
+    for i in $(seq 1 120); do
+        emit_phase
+        if session_failed; then
+            return 1
+        fi
+        wm=$(pgrep -u hashos -x hash-wm 2>/dev/null | head -1 || true)
+        shell=$(pgrep -u hashos -x hash-shell 2>/dev/null | head -1 || true)
+        if [ -n "$wm" ] && [ -n "$shell" ] \
+            && ls /run/user/*/wayland-hashos >/dev/null 2>&1 \
+            && grep -q '"panel_ready": true' "$SHELL_STATUS" 2>/dev/null \
+            && grep -q '"background_ready": true' "$SHELL_STATUS" 2>/dev/null \
+            && grep -q '"mapped": true' "$WM_STATUS" 2>/dev/null \
+            && grep -q '"namespace": "hash-shell-panel"' "$WM_STATUS" 2>/dev/null \
+            && grep -q '"namespace": "hash-shell-background"' "$WM_STATUS" 2>/dev/null; then
+            emit_phase
+            return 0
+        fi
+        sleep 1
+    done
+    emit_phase
+    return 1
+}
+
+dump_file() {
+    local label="$1" file="$2" max="${3:-200}"
+    out "--- ${label}: ${file} ---"
+    if [ -f "$file" ]; then
+        tail -n "$max" "$file" 2>/dev/null | while IFS= read -r line; do
+            out "$line"
+        done
+    else
+        out "(missing $file)"
+    fi
+}
+
+dump_journal() {
+    local unit="$1" lines="${2:-200}"
+    out "--- journalctl -b -u ${unit} (last ${lines}) ---"
+    journalctl -b -u "$unit" -n "$lines" --no-pager 2>&1 | while IFS= read -r line; do
+        out "$line"
+    done
+}
+
+diag_category() {
+    if ! systemctl is-active --quiet hashos-runtime-dirs 2>/dev/null; then
+        echo "runtime_dirs_service_failed"
+        return
+    fi
+    if [ ! -d /run/hashos ] || [ ! -d /var/log/hashos ]; then
+        echo "runtime_dirs_missing"
+        return
+    fi
+    if [ "$(stat -c %U:%G /run/hashos 2>/dev/null)" != "hashos:hashos" ] \
+        || [ "$(stat -c %U:%G /var/log/hashos 2>/dev/null)" != "hashos:hashos" ]; then
+        echo "runtime_dirs_owner_wrong"
+        return
+    fi
+    if [ -f "$PHASE_FILE" ] && grep -q '^HASHOS_SESSION_FAILED=' "$PHASE_FILE"; then
+        local reason
+        reason=$(grep -m1 '^HASHOS_SESSION_FAILED=' "$PHASE_FILE" | cut -d= -f2-)
+        case "$reason" in
+            *"user 'hashos' does not exist"*) echo "hashos_user_missing" ;;
+            *directory*|*writable*|*owned*|*owner*) echo "runtime_dirs_invalid" ;;
+            *"HashWM exited immediately"*) echo "hashwm_crashed_on_start" ;;
+            *"HashWM exited while waiting"*|*"Wayland socket"*) echo "wayland_socket_not_created" ;;
+            *"HashShell exited immediately"*) echo "hashshell_crashed_on_start" ;;
+            *"HashShell panel"*) echo "hashshell_panel_timeout" ;;
+            *) echo "session_startup_failed" ;;
+        esac
+        return
+    fi
+    if ! pgrep -u hashos -x hash-wm >/dev/null 2>&1; then
+        echo "hashwm_not_started"
+        return
+    fi
+    if ! ls /run/user/*/wayland-hashos >/dev/null 2>&1; then
+        echo "wayland_socket_not_created"
+        return
+    fi
+    if ! pgrep -u hashos -x hash-shell >/dev/null 2>&1; then
+        echo "hashshell_not_started"
+        return
+    fi
+    if [ -f "$SHELL_STATUS" ] && grep -q '"cjk_glyph_ok": false' "$SHELL_STATUS"; then
+        echo "cjk_font_not_loaded"
+        return
+    fi
+    if [ "$WM_BACKEND" != "drm" ] && [ "$WM_BACKEND" != "headless" ]; then
+        echo "drm_init_failed_or_backend_unknown"
+        return
+    fi
+    echo "desktop_startup_incomplete"
+}
+
 out "HASHOS_VERIFY_BEGIN"
 out "HASHOS_UNAME=$(uname -srm)"
 out "HASHOS_OS=$(. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-unknown}")"
+
+# 1. Wait for system units and the desktop session.
+emit_phase
+wait_active hashos-runtime-dirs || true
+wait_active greetd || true
+if wait_desktop; then
+    DESKTOP_OK=1
+fi
+
+if [ -f "$WM_STATUS" ]; then
+    WM_BACKEND=$(sed -n 's/.*"backend": *"\([^"]*\)".*/\1/p' "$WM_STATUS" | head -1)
+    [ -n "$WM_BACKEND" ] || WM_BACKEND=unknown
+fi
+out "HASHOS_WM_BACKEND=$WM_BACKEND"
+if [ "$WM_BACKEND" = "drm" ]; then
+    out "HASHOS_DRM_BACKEND_VALIDATED=yes"
+else
+    out "HASHOS_DRM_BACKEND_VALIDATED=no"
+    out "HASHOS_WM_BACKEND_NOTE=backend=$WM_BACKEND: DRM/KMS hardware backend was NOT validated (virtual GPU or DRM unavailable); desktop validated on backend=$WM_BACKEND"
+fi
+
+# 2. Verify runtime/log directories created by hashos-runtime-dirs.service.
+check hashos_runtime_dirs_service wait_active hashos-runtime-dirs
+check run_dir_exists test -d /run/hashos
+check run_dir_owner sh -c '[ "$(stat -c %U:%G /run/hashos 2>/dev/null)" = "hashos:hashos" ]'
+check run_dir_mode sh -c '[ "$(stat -c %a /run/hashos 2>/dev/null)" = "755" ]'
+check run_dir_writable su -s /bin/sh hashos -c 'test -w /run/hashos'
+check log_dir_exists test -d /var/log/hashos
+check log_dir_owner sh -c '[ "$(stat -c %U:%G /var/log/hashos 2>/dev/null)" = "hashos:hashos" ]'
+check log_dir_mode sh -c '[ "$(stat -c %a /var/log/hashos 2>/dev/null)" = "755" ]'
+check log_dir_writable su -s /bin/sh hashos -c 'test -w /var/log/hashos'
 
 check os_trixie sh -c '. /etc/os-release && [ "$ID" = "debian" ] && [ "$VERSION_CODENAME" = "trixie" ]'
 check systemd sh -c '[ "$(ps -p 1 -o comm=)" = "systemd" ]'
 check dbus wait_active dbus
 check networkmanager wait_active NetworkManager
 check greetd wait_active greetd
-check network wait_network
-check placeholder_cage wait_proc hashos cage
-check placeholder_foot wait_proc hashos foot
+check live_user sh -c 'id hashos >/dev/null 2>&1'
+
+check desktop_ready test "$DESKTOP_OK" = 1
+check hashwm_running pgrep -u hashos -x hash-wm
+check hashshell_running pgrep -u hashos -x hash-shell
+check hashwm_wayland_socket sh -c 'ls /run/user/*/wayland-hashos >/dev/null 2>&1'
+check hashwm_wayland_socket_owner sh -c 'stat -c %U /run/user/*/wayland-hashos 2>/dev/null | grep -qx hashos'
+check wayland_socket sh -c 'ls /run/user/*/wayland-* >/dev/null 2>&1'
+check hashwm_status test -s "$WM_STATUS"
+check hashwm_window sh -c 'grep -q "\"mapped\": true" /run/hashos/wm.json'
+check hashshell_status test -s "$SHELL_STATUS"
+check hashshell_connected sh -c 'grep -q "\"panel_ready\": true" /run/hashos/shell.json && grep -q "\"background_ready\": true" /run/hashos/shell.json'
+check hashshell_panel_ready sh -c 'grep -q "\"panel_ready\": true" /run/hashos/shell.json'
+check hashshell_panel_layer sh -c 'grep -q "\"namespace\": \"hash-shell-panel\"" /run/hashos/wm.json'
+check hashshell_background_layer sh -c 'grep -q "\"namespace\": \"hash-shell-background\"" /run/hashos/wm.json'
+check hashwm_backend_known sh -c 'case "$1" in drm|headless) exit 0;; *) exit 1;; esac' _ "$WM_BACKEND"
+
+# 3. Fonts and fonts coverage reported by HashShell.
+check cjk_font sh -c 'fc-match -f "%{file}\n" :lang=zh-cn 2>/dev/null | grep -q .'
+check cjk_font_installed sh -c 'fc-list :lang=zh 2>/dev/null | grep -q .'
+check hashshell_cjk_glyphs sh -c 'grep -q "\"cjk_glyph_ok\": true" /run/hashos/shell.json'
+check hashshell_font_not_latin_fallback sh -c '! grep -qE "DejaVu|Liberation" /run/hashos/shell.json'
+
+# 4. Other session services and checks.
 check wireplumber wait_proc hashos wireplumber
 check pipewire wait_proc hashos pipewire
-check wayland_socket sh -c 'ls /run/user/*/wayland-* >/dev/null 2>&1'
-check xwayland sh -c '[ -x /usr/bin/Xwayland ]'
-check cjk_font sh -c 'fc-list :lang=zh 2>/dev/null | grep -q .'
+check xwayland test -x /usr/bin/Xwayland
 check fcitx5_installed sh -c "dpkg-query -W -f='\${Status}' fcitx5 2>/dev/null | grep -q 'install ok installed'"
-check live_user sh -c 'id hashos >/dev/null 2>&1'
 check live_locale sh -c '[ "${LANG:-}" = "zh_CN.UTF-8" ] || grep -q "zh_CN.UTF-8" /etc/default/locale 2>/dev/null'
+check network wait_network
+
+# 5. Logs are always copied to the serial log so the QEMU artifact contains
+# session/compositor/shell logs even on success.
+LOG_LINES=120
+if [ "$FAILED" -ne 0 ]; then
+    LOG_LINES=400
+fi
+emit_phase
+dump_file "session phase markers" "$PHASE_FILE" 200
+dump_file "hashos-session.log" "$LOG_DIR/session.log" "$LOG_LINES"
+dump_file "hashwm.log" "$LOG_DIR/hashwm.log" "$LOG_LINES"
+dump_file "hashshell.log" "$LOG_DIR/hashshell.log" "$LOG_LINES"
+dump_file "test-client.log" "$LOG_DIR/test-client.log" "$LOG_LINES"
 
 out "HASHOS_HOSTNAME=$(hostname 2>/dev/null || echo unknown)"
 out "HASHOS_NM_STATE=$(nmcli -t -f STATE general 2>/dev/null | head -1 || echo unknown)"
@@ -101,24 +294,92 @@ out "HASHOS_PACKAGE_COUNT=$(dpkg-query -W -f='${Package}\n' 2>/dev/null | wc -l)
 out "HASHOS_MEM_TOTAL_KB=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
 out "HASHOS_MEM_AVAILABLE_KB=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
 out "HASHOS_UPTIME_SECONDS=$(cut -d' ' -f1 /proc/uptime)"
-out "HASHOS_HTTP_PROXY_FREE=no_proxy"
 
+# Metrics: process RSS, whole-session RSS, idle CPU busy percent, startup timings.
+read_rss() {
+    local pid="$1"
+    if [ -n "$pid" ] && [ -r "/proc/$pid/status" ]; then
+        awk '/^VmRSS:/ {print $2}' "/proc/$pid/status"
+    else
+        echo unknown
+    fi
+}
+WM_PID=$(pgrep -u hashos -x hash-wm 2>/dev/null | head -1)
+SHELL_PID=$(pgrep -u hashos -x hash-shell 2>/dev/null | head -1)
+out "HASHOS_HASHWM_PID=${WM_PID:-none}"
+out "HASHOS_HASHWM_RSS_KB=$(read_rss "${WM_PID:-}")"
+out "HASHOS_HASHSHELL_PID=${SHELL_PID:-none}"
+out "HASHOS_HASHSHELL_RSS_KB=$(read_rss "${SHELL_PID:-}")"
+out "HASHOS_SESSION_RSS_KB=$(ps -u hashos -o rss= 2>/dev/null | awk '{s+=$1} END {print s+0}')"
+
+CPU1=$(awk '/^cpu / {print $2+$3+$4+$5+$6+$7+$8, $5+$6}' /proc/stat)
+sleep 2
+CPU2=$(awk '/^cpu / {print $2+$3+$4+$5+$6+$7+$8, $5+$6}' /proc/stat)
+T1=$(printf '%s' "$CPU1" | awk '{print $1}')
+I1=$(printf '%s' "$CPU1" | awk '{print $2}')
+T2=$(printf '%s' "$CPU2" | awk '{print $1}')
+I2=$(printf '%s' "$CPU2" | awk '{print $2}')
+IDLE_BUSY=$(awk -v t1="$T1" -v i1="$I1" -v t2="$T2" -v i2="$I2" 'BEGIN { dt=t2-t1; if (dt<=0) { print "unknown" } else { printf "%.1f", (1-(i2-i1)/dt)*100 } }')
+out "HASHOS_IDLE_CPU_BUSY_PERCENT=$IDLE_BUSY"
+
+if [ -r "$STATE_DIR/startup.env" ]; then
+    out "HASHOS_STARTUP_WM_SOCKET_MS=$(grep -m1 '^wm_socket_ms=' "$STATE_DIR/startup.env" | cut -d= -f2-)"
+    out "HASHOS_STARTUP_SHELL_PANEL_MS=$(grep -m1 '^shell_panel_ms=' "$STATE_DIR/startup.env" | cut -d= -f2-)"
+else
+    out "HASHOS_STARTUP_WM_SOCKET_MS=unknown"
+    out "HASHOS_STARTUP_SHELL_PANEL_MS=unknown"
+fi
+if [ -f "$WM_STATUS" ]; then
+    out "HASHOS_WM_STATUS=$(tr -d '\n ' < "$WM_STATUS" | head -c 4000)"
+fi
+if [ -f "$SHELL_STATUS" ]; then
+    out "HASHOS_SHELL_STATUS=$(tr -d '\n ' < "$SHELL_STATUS" | head -c 2000)"
+fi
 out "HASHOS_FAILED_UNITS=$(systemctl --failed --no-legend --no-pager 2>/dev/null | tr '\n' ';')"
 
 if [ "$FAILED" -eq 0 ]; then
     out "HASHOS_VERIFY_RESULT=${RESULT}"
     out "HASHOS_VERIFY_OK"
 else
+    DIAG_CATEGORY=$(diag_category)
+    out "HASHOS_DIAG_CATEGORY=${DIAG_CATEGORY}"
     out "HASHOS_VERIFY_RESULT=${RESULT}"
+
+    out "--- directory ownership and permissions ---"
+    {
+        ls -ld /run/hashos /var/log/hashos /run/user /run/user/* 2>&1
+        stat -c '%n owner=%U:%G mode=%a' /run/hashos /var/log/hashos /run/user/* 2>&1
+        echo "--- /run/user contents ---"
+        ls -la /run/user/* 2>&1
+    } | while IFS= read -r line; do out "$line"; done
+
+    out "--- processes ---"
+    ps -eo user,pid,ppid,stat,comm,args 2>/dev/null \
+        | grep -E 'hash-wm|hash-shell|hashos|greetd|session|test-client' \
+        | grep -v grep | while IFS= read -r line; do out "$line"; done
+
+    out "--- /dev/dri ---"
+    {
+        ls -la /dev/dri 2>&1
+        lsmod 2>/dev/null | grep -iE 'drm|bochs|qxl|virtio_gpu|vgem' | head -20
+        dmesg 2>/dev/null | grep -iE 'drm|bochs|qxl|virtio_gpu|simpledrm' | tail -30
+    } | while IFS= read -r line; do out "$line"; done
+
+    out "--- journals and logs ---"
+    dump_journal greetd 300
+    dump_journal hashos-runtime-dirs 100
+    dump_file "session.log (full)" "$LOG_DIR/session.log" 800
+    dump_file "hashwm.log (full)" "$LOG_DIR/hashwm.log" 800
+    dump_file "hashshell.log (full)" "$LOG_DIR/hashshell.log" 800
+    dump_file "test-client.log (full)" "$LOG_DIR/test-client.log" 800
+    dump_file "session phase markers" "$PHASE_FILE" 200
+
     out "--- diagnostics: greetd ---"
-    systemctl status greetd --no-pager 2>&1 | tail -20 | while IFS= read -r l; do out "DIAG $l"; done
-    journalctl -b -u greetd -n 40 --no-pager 2>&1 | while IFS= read -r l; do out "DIAG $l"; done
+    systemctl status greetd --no-pager 2>&1 | tail -30 | while IFS= read -r line; do out "DIAG $line"; done
     out "--- diagnostics: live-config ---"
-    journalctl -b -u live-config -n 30 --no-pager 2>&1 | while IFS= read -r l; do out "DIAG $l"; done
-    out "--- diagnostics: processes ---"
-    ps -eo user,pid,comm,args 2>/dev/null | grep -E 'cage|foot|greeter|wireplumber|pipewire' | grep -v grep | while IFS= read -r l; do out "DIAG $l"; done
+    journalctl -b -u live-config -n 60 --no-pager 2>&1 | while IFS= read -r line; do out "DIAG $line"; done
     out "--- diagnostics: failed units ---"
-    systemctl --failed --no-legend --no-pager 2>&1 | while IFS= read -r l; do out "DIAG $l"; done
+    systemctl --failed --no-legend --no-pager 2>&1 | while IFS= read -r line; do out "DIAG $line"; done
     out "HASHOS_VERIFY_FAIL"
 fi
 exit 0

@@ -2,8 +2,7 @@
 # HashOS live-build configuration (Debian 13 trixie, amd64, hybrid ISO).
 #
 # BIOS boot: syslinux/isolinux. UEFI boot: grub-efi.
-# The live system boots into the placeholder Wayland session (cage + foot).
-# HashWM is NOT included yet; this is explicitly a placeholder session.
+# The live system boots into the official HashWM + HashShell desktop session.
 set -e
 
 lb config noauto \
@@ -19,7 +18,7 @@ lb config noauto \
     --debian-installer none \
     --memtest none \
     --checksums sha256 \
-    --image-name "hashos-t1.3-amd64" \
+    --image-name "hashos-t1.4-amd64" \
     --iso-volume "HASHOS" \
     --debootstrap-options "--variant=minbase" \
     --mirror-bootstrap "http://deb.debian.org/debian/" \
