@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(s.move_window(a, 100, 50), Some((124, 74)));
         assert_eq!(s.move_window(a, -9999, -9999), Some((0, 0)));
         assert_eq!(s.move_window(a, 9999, 9999), Some((304, 288)));
-        assert_eq!(s.move_focused(10, 20), Some((314, 308)));
+        assert_eq!(s.move_focused(10, 20), Some((304, 288)));
         assert_eq!(s.set_position(a, 200, 100), Some((200, 100)));
     }
 
