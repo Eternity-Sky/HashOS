@@ -393,7 +393,6 @@ name = "hash-wm"
 version = "0.1.0"
 dependencies = [
  "hash-core",
- "hash-theme",
  "libc",
  "log",
  "serde",
