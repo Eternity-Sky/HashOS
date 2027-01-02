@@ -1,5 +1,5 @@
 #!/bin/bash
-# HashOS T1.3 QEMU boot test for the built live ISO.
+# HashOS T1.4 QEMU boot test for the built live ISO.
 #
 # Usage: build/iso/qemu-test.sh <ISO> <OUT_DIR> [bios|uefi]
 # Boots the ISO with QEMU (TCG), waits for the in-guest HashOS verification
@@ -138,6 +138,27 @@ done
 sleep 3
 kill "$PRESS_PID" 2>/dev/null || true
 screenshot
+
+# Clean shutdown test: ask the guest to power off via ACPI and verify QEMU exits.
+SHUTDOWN_RESULT="skipped"
+if [ "$RESULT" = "ok" ]; then
+    SHUTDOWN_RESULT="timeout"
+    if [ -S "$MONITOR" ] && command -v socat >/dev/null 2>&1; then
+        printf 'system_powerdown\n' | timeout 10 socat - "UNIX-CONNECT:$MONITOR" >/dev/null 2>&1 || true
+        for _ in $(seq 1 60); do
+            if ! kill -0 "$QPID" 2>/dev/null; then
+                SHUTDOWN_RESULT="ok"
+                break
+            fi
+            sleep 1
+        done
+    fi
+    if [ "$SHUTDOWN_RESULT" = "ok" ]; then
+        wait "$QPID" 2>/dev/null || true
+    else
+        RESULT="shutdown_failed"
+    fi
+fi
 QEMU_RSS_KB=$(ps -o rss= -p "$QPID" 2>/dev/null | tr -d ' ' || true)
 QEMU_PEAK_KB=""
 if [ -r "/proc/$QPID/status" ]; then
@@ -156,6 +177,7 @@ CHECKS_LINE=$(grep -m1 'HASHOS_VERIFY_RESULT=' "$SERIAL" 2>/dev/null || true)
 {
     echo "mode=$MODE"
     echo "result=$RESULT"
+    echo "clean_shutdown=$SHUTDOWN_RESULT"
     echo "boot_wall_seconds=$BOOT_WALL_SECONDS"
     echo "qemu_rss_kb=${QEMU_RSS_KB:-unknown}"
     echo "qemu_peak_rss_kb=${QEMU_PEAK_KB:-unknown}"
@@ -174,13 +196,14 @@ REPORT="$OUT_DIR/qemu-report-$MODE.md"
     echo "| Metric | Value |"
     echo "|---|---|"
     echo "| Result | $RESULT |"
+    echo "| Clean shutdown (ACPI powerdown) | $SHUTDOWN_RESULT |"
     echo "| Boot wall time to marker | ${BOOT_WALL_SECONDS} s |"
     echo "| QEMU peak RSS | ${QEMU_PEAK_KB:-unknown} KiB |"
     echo "| Screenshot | $( [ -s "$SHOT_PNG" ] && echo "$SHOT_PNG" || echo "not captured" ) |"
     echo
     echo "Serial marker summary:"
     echo '```'
-    grep -E '^HASHOS_|^CHECK ' "$SERIAL" 2>/dev/null | head -80 || echo "(no markers in serial log)"
+    grep -E '^HASHOS_|^CHECK ' "$SERIAL" 2>/dev/null | grep -v 'HASHOS_WM_STATUS\|HASHOS_SHELL_STATUS' | head -100 || echo "(no markers in serial log)"
     echo '```'
 } > "$REPORT"
 

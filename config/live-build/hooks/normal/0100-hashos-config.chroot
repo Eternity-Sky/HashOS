@@ -1,5 +1,5 @@
 #!/bin/sh
-# HashOS T1.3 chroot configuration hook.
+# HashOS T1.4 chroot configuration hook.
 set -e
 
 echo "[hashos-hook] configuring locale, timezone, services"
@@ -19,13 +19,18 @@ echo "Asia/Shanghai" > /etc/timezone
 # Hostname
 echo "hashos" > /etc/hostname
 
-# Permissions for helper scripts
-chmod 0755 /usr/local/bin/hashos-placeholder-session \
+# Permissions for helper scripts and desktop entry points
+chmod 0755 /usr/local/bin/hashos-session \
+           /usr/local/bin/hashos-debug-session \
            /usr/local/bin/hashos-placeholder-ui \
-           /usr/local/bin/hashos-verify || true
-chmod 0644 /etc/hashos-release || true
+           /usr/local/bin/hashos-verify \
+           /usr/local/bin/hash-wm \
+           /usr/local/bin/hash-shell \
+           /usr/local/bin/hashos-test-client || true
+chmod 0644 /etc/hashos-release /etc/hashos/hashwm.toml || true
+chown -R hashos:hashos /var/log/hashos 2>/dev/null || true
 
-# Boot target: graphical session via greetd (placeholder).
+# Boot target: graphical session via greetd (HashWM + HashShell).
 systemctl set-default graphical.target || true
 systemctl enable greetd.service || true
 systemctl enable NetworkManager.service || true

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["hash-core", "hash-theme"]
+members = ["hash-core", "hash-theme", "hash-wm", "hash-shell"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,10 +9,28 @@ license = "GPL-3.0-or-later"
 repository = "https://github.com/Eternity-Sky/HashOS"
 
 [workspace.dependencies]
+hash-core = { path = "hash-core" }
+hash-theme = { path = "hash-theme" }
 serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 thiserror = "2.0"
 toml = "0.8"
 log = "0.4"
+libc = "0.2"
+smithay = { version = "0.7.1", default-features = false, features = [
+    "backend_drm",
+    "backend_libinput",
+    "backend_session_libseat",
+    "backend_udev",
+    "desktop",
+    "renderer_pixman",
+    "wayland_frontend",
+] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+tiny-skia = "0.11"
+fontdue = "0.9"
 
 [profile.release]
 opt-level = "s"

@@ -21,6 +21,14 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Install Wayland/DRM build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config build-essential \
+            libwayland-dev libxkbcommon-dev libinput-dev libudev-dev \
+            libdrm-dev libseat-dev libpixman-1-dev libgbm-dev
+
       - name: Cache cargo registry and target
         uses: Swatinem/rust-cache@v2
         with:
@@ -34,6 +42,9 @@ jobs:
 
       - name: cargo test (unit tests)
         run: cargo test --workspace --lib --bins --locked
+
+      - name: Build workspace binaries (for integration tests)
+        run: cargo build --workspace --bins --locked
 
       - name: cargo test (integration tests)
         run: cargo test --workspace --tests --locked

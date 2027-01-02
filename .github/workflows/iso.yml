@@ -51,13 +51,15 @@ jobs:
         with:
           name: hashos-iso-${{ github.sha }}
           path: |
-            build-logs/iso/hashos-t1.3-amd64.iso
+            build-logs/iso/hashos-t1.4-amd64.iso
             build-logs/iso/SHA256SUMS
             build-logs/iso/packages.tsv
             build-logs/iso/metrics.txt
             build-logs/iso/build.log
             build-logs/iso/build-config.log
             build-logs/iso/apt-install.log
+            build-logs/iso/rust-build.log
+            build-logs/iso/rustup-install.log
             build-logs/iso/build-host-os-release.txt
             build-logs/iso/build-failed.log
           retention-days: 14
@@ -89,11 +91,11 @@ jobs:
           sha256sum -c SHA256SUMS
 
       - name: QEMU BIOS boot test
-        run: bash build/iso/qemu-test.sh iso/hashos-t1.3-amd64.iso build-logs/qemu bios
+        run: bash build/iso/qemu-test.sh iso/hashos-t1.4-amd64.iso build-logs/qemu bios
 
       - name: QEMU UEFI boot test
         if: always()
-        run: bash build/iso/qemu-test.sh iso/hashos-t1.3-amd64.iso build-logs/qemu uefi
+        run: bash build/iso/qemu-test.sh iso/hashos-t1.4-amd64.iso build-logs/qemu uefi
 
       - name: Merge boot metrics
         if: always()

@@ -1,0 +1,14 @@
+#!/bin/sh
+# HashOS T1.4 DEBUG FALLBACK session (not the official desktop).
+# Starts cage (wlroots kiosk compositor) with a foot terminal and the
+# placeholder UI. Kept only as a diagnostic fallback: use it by changing
+# /etc/greetd/config.toml command to /usr/local/bin/hashos-debug-session.
+set -eu
+
+export WLR_RENDERER="${WLR_RENDERER:-pixman}"
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=hashos-debug
+export XDG_SESSION_DESKTOP=hashos-debug
+export LANG="${LANG:-zh_CN.UTF-8}"
+
+exec /usr/bin/cage -- /usr/bin/foot -- /usr/local/bin/hashos-placeholder-ui

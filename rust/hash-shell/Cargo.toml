@@ -1,0 +1,26 @@
+[package]
+name = "hash-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "HashShell: HashOS desktop shell (panel, background, launcher, status) for HashWM"
+
+[[bin]]
+name = "hash-shell"
+path = "src/main.rs"
+
+[dependencies]
+hash-core.workspace = true
+hash-theme.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+log.workspace = true
+libc.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+wayland-protocols-wlr.workspace = true
+tiny-skia.workspace = true
+fontdue.workspace = true

@@ -1,0 +1,35 @@
+[package]
+name = "hash-wm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "HashWM: HashOS Wayland compositor (Smithay-based)"
+
+[lib]
+name = "hash_wm"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hash-wm"
+path = "src/main.rs"
+
+[[bin]]
+name = "hashos-test-client"
+path = "src/bin/hashos-test-client.rs"
+
+[dependencies]
+hash-core.workspace = true
+hash-theme.workspace = true
+smithay.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+log.workspace = true
+libc.workspace = true
+
+[dev-dependencies]
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+wayland-protocols-wlr.workspace = true

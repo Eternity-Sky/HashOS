@@ -1,0 +1,8 @@
+# HashWM configuration for the HashOS live session.
+window_width = 720
+window_height = 480
+gap = 24
+cascade = 28
+move_step = 40
+background = "#1b1d23"
+keyboard_layout = "us"
