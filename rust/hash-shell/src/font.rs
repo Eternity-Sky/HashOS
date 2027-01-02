@@ -12,6 +12,7 @@
 
 use fontdue::{Font, FontSettings};
 use std::collections::HashSet;
+use tiny_skia::Pixmap;
 
 /// Candidates searched for a UI font, CJK-capable fonts first.
 pub const FONT_CANDIDATES: &[&str] = &[
