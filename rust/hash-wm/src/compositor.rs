@@ -660,26 +660,6 @@ impl HashWm {
                             .then(|| l.wl_surface().clone())
                     })
             });
-            let eu = self.space.element_under(location);
-            let wid = eu
-                .as_ref()
-                .and_then(|(w, _)| self.window_ids.get(w).copied());
-            let mut dbg = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open("/tmp/hashwm-ptr.log");
-            if let Ok(f) = &mut dbg {
-                use std::io::Write;
-                let _ = writeln!(
-                    f,
-                    "loc={:?} layer_under={:?} element_under={} window_id={:?} focus_before={:?}",
-                    location,
-                    layer_under.is_some(),
-                    eu.is_some(),
-                    wid,
-                    self.wm.focused()
-                );
-            }
             match layer_under {
                 Some(Some(layer_surface)) => {
                     if let Some(keyboard) = self.seat.get_keyboard() {
@@ -688,7 +668,11 @@ impl HashWm {
                 }
                 Some(None) => {}
                 None => {
-                    if let Some((window, _)) = eu.map(|(w, l)| (w.clone(), l)) {
+                    if let Some((window, _)) = self
+                        .space
+                        .element_under(location)
+                        .map(|(w, l)| (w.clone(), l))
+                    {
                         if let Some(id) = self.window_ids.get(&window).copied() {
                             if self.wm.focus_window(id) {
                                 self.apply_focus(serial);
@@ -698,10 +682,6 @@ impl HashWm {
                         keyboard.set_focus(self, None::<WlSurface>, serial);
                     }
                 }
-            }
-            if let Ok(f) = &mut dbg {
-                use std::io::Write;
-                let _ = writeln!(f, "   after focus={:?}", self.wm.focused());
             }
         }
         if let Some(pointer) = pointer {

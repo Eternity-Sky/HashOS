@@ -33,7 +33,7 @@ struct ChildGuard(Child);
 
 impl ChildGuard {
     fn spawn(mut cmd: Command, label: &str) -> Self {
-        cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
+        cmd.stdout(Stdio::null()).stderr(Stdio::piped());
         let child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {label}: {e}"));
         ChildGuard(child)
     }
@@ -262,8 +262,9 @@ fn window_lifecycle_focus_keyboard_move_and_close() {
     assert_eq!(s.focused_id, Some(2));
     assert!(s.windows_info[1].focused);
 
-    // Click the exposed corner of window 1 to focus it.
-    send_control(&h.control, "pointer-move 30 30");
+    // Click inside window 1 to focus it.
+    send_control(&h.control, "pointer-move 100 100");
+    std::thread::sleep(Duration::from_millis(100));
     send_control(&h.control, "pointer-button left down");
     send_control(&h.control, "pointer-button left up");
     let s = wait_status(&h.status, Duration::from_secs(5), |s| {
