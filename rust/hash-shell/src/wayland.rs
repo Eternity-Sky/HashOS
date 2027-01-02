@@ -223,9 +223,9 @@ impl ShellUi {
         );
         panel_layer.set_size(0, layout::PANEL_HEIGHT as u32);
         panel_layer.set_anchor(
-            zwlr_layer_surface_v1::Anchor::TOP
-                | zwlr_layer_surface_v1::Anchor::LEFT
-                | zwlr_layer_surface_v1::Anchor::RIGHT,
+            zwlr_layer_surface_v1::Anchor::Top
+                | zwlr_layer_surface_v1::Anchor::Left
+                | zwlr_layer_surface_v1::Anchor::Right,
         );
         panel_layer.set_exclusive_zone(layout::PANEL_HEIGHT);
         panel_layer.set_keyboard_interactivity(zwlr_layer_surface_v1::KeyboardInteractivity::None);
@@ -295,21 +295,25 @@ impl ShellUi {
         let Some(shm) = self.shm.clone() else {
             return;
         };
+        let (width, height) = match role {
+            LayerRole::Background => self.bg.as_ref().map(|l| (l.width, l.height)),
+            LayerRole::Panel => self.panel.as_ref().map(|l| (l.width, l.height)),
+            LayerRole::Overlay => self.overlay.as_ref().map(|l| (l.width, l.height)),
+        }
+        .unwrap_or((0, 0));
+        if width == 0 || height == 0 {
+            return;
+        }
+        let Some((buffer, file)) = self.create_shm_buffer(&shm, qh, width, height, &argb) else {
+            log::warn!("failed to create shm buffer for {role:?}");
+            return;
+        };
         let layer = match role {
             LayerRole::Background => self.bg.as_mut(),
             LayerRole::Panel => self.panel.as_mut(),
             LayerRole::Overlay => self.overlay.as_mut(),
         };
         let Some(layer) = layer else {
-            return;
-        };
-        if layer.width == 0 || layer.height == 0 {
-            return;
-        }
-        let Some((buffer, file)) =
-            self.create_shm_buffer(&shm, qh, layer.width, layer.height, &argb)
-        else {
-            log::warn!("failed to create shm buffer for {role:?}");
             return;
         };
         layer.surface.attach(Some(&buffer), 0, 0);
@@ -823,6 +827,7 @@ delegate_noop!(ShellUi: ignore wl_surface::WlSurface);
 delegate_noop!(ShellUi: ignore wl_shm::WlShm);
 delegate_noop!(ShellUi: ignore wl_shm_pool::WlShmPool);
 delegate_noop!(ShellUi: ignore wl_buffer::WlBuffer);
+delegate_noop!(ShellUi: ignore zwlr_layer_shell_v1::ZwlrLayerShellV1);
 
 /// Run the shell event loop until the compositor closes surfaces or the
 /// process is terminated.

@@ -209,30 +209,30 @@ impl State {
                 let mut anchor = zwlr_layer_surface_v1::Anchor::empty();
                 match self.opts.anchor.as_str() {
                     "top" => {
-                        anchor |= zwlr_layer_surface_v1::Anchor::TOP
-                            | zwlr_layer_surface_v1::Anchor::LEFT
-                            | zwlr_layer_surface_v1::Anchor::RIGHT
+                        anchor |= zwlr_layer_surface_v1::Anchor::Top
+                            | zwlr_layer_surface_v1::Anchor::Left
+                            | zwlr_layer_surface_v1::Anchor::Right
                     }
                     "bottom" => {
-                        anchor |= zwlr_layer_surface_v1::Anchor::BOTTOM
-                            | zwlr_layer_surface_v1::Anchor::LEFT
-                            | zwlr_layer_surface_v1::Anchor::RIGHT
+                        anchor |= zwlr_layer_surface_v1::Anchor::Bottom
+                            | zwlr_layer_surface_v1::Anchor::Left
+                            | zwlr_layer_surface_v1::Anchor::Right
                     }
                     "left" => {
-                        anchor |= zwlr_layer_surface_v1::Anchor::LEFT
-                            | zwlr_layer_surface_v1::Anchor::TOP
-                            | zwlr_layer_surface_v1::Anchor::BOTTOM
+                        anchor |= zwlr_layer_surface_v1::Anchor::Left
+                            | zwlr_layer_surface_v1::Anchor::Top
+                            | zwlr_layer_surface_v1::Anchor::Bottom
                     }
                     "right" => {
-                        anchor |= zwlr_layer_surface_v1::Anchor::RIGHT
-                            | zwlr_layer_surface_v1::Anchor::TOP
-                            | zwlr_layer_surface_v1::Anchor::BOTTOM
+                        anchor |= zwlr_layer_surface_v1::Anchor::Right
+                            | zwlr_layer_surface_v1::Anchor::Top
+                            | zwlr_layer_surface_v1::Anchor::Bottom
                     }
                     _ => {
-                        anchor |= zwlr_layer_surface_v1::Anchor::TOP
-                            | zwlr_layer_surface_v1::Anchor::BOTTOM
-                            | zwlr_layer_surface_v1::Anchor::LEFT
-                            | zwlr_layer_surface_v1::Anchor::RIGHT
+                        anchor |= zwlr_layer_surface_v1::Anchor::Top
+                            | zwlr_layer_surface_v1::Anchor::Bottom
+                            | zwlr_layer_surface_v1::Anchor::Left
+                            | zwlr_layer_surface_v1::Anchor::Right
                     }
                 }
                 ls.set_anchor(anchor);

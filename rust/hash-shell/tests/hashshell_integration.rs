@@ -292,7 +292,7 @@ fn hashshell_panel_background_and_launcher() {
 
 #[test]
 fn hashshell_dark_theme_and_cjk_status() {
-    let s = Session::start("dark", "hash-dark");
+    let mut s = Session::start("dark", "hash-dark");
     let shell = wait_json(&s.shell_status, Duration::from_secs(15), |v| {
         v["panel_ready"] == true && v["background_ready"] == true
     });
@@ -312,6 +312,6 @@ fn hashshell_dark_theme_and_cjk_status() {
     );
 
     // Shell process is still running.
-    let mut child = &mut s.shell.0;
+    let child = &mut s.shell.0;
     assert!(child.try_wait().unwrap().is_none());
 }

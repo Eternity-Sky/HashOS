@@ -38,7 +38,7 @@ impl ShellStatus {
             .unwrap_or_else(|| "status.json".into());
         name.push(format!(".tmp.{}", std::process::id()));
         let tmp = path.with_file_name(name);
-        std::fs::write(&tmp, text)?;
+        std::fs::write(&tmp, &text)?;
         match std::fs::rename(&tmp, path) {
             Ok(()) => Ok(()),
             Err(err) => {
