@@ -4,6 +4,10 @@
 //! commands. Commands are injected into the same input/rendering paths as
 //! real libinput events and client commits. Used by automated tests and by
 //! the live verification probe; disabled unless `--control <path>` is given.
+//!
+//! Connections are handled one at a time, in accept order, so commands sent
+//! on sequential connections can never be reordered relative to each other
+//! (important for pointer-motion followed by pointer-button sequences).
 
 use crate::compositor::CalloopData;
 use smithay::reexports::calloop::{
@@ -46,21 +50,18 @@ pub fn setup_control(
         .spawn(move || {
             for stream in listener.incoming() {
                 let Ok(stream) = stream else { continue };
-                let tx = tx.clone();
-                thread::spawn(move || {
-                    let reader = BufReader::new(stream);
-                    for line in reader.lines() {
-                        match line {
-                            Ok(line) => {
-                                let line = line.trim().to_string();
-                                if !line.is_empty() && tx.send(line).is_err() {
-                                    return;
-                                }
+                let reader = BufReader::new(stream);
+                for line in reader.lines() {
+                    match line {
+                        Ok(line) => {
+                            let line = line.trim().to_string();
+                            if !line.is_empty() && tx.send(line).is_err() {
+                                return;
                             }
-                            Err(_) => return,
                         }
+                        Err(_) => break,
                     }
-                });
+                }
             }
         })
         .map_err(|e| std::io::Error::other(e.to_string()))?;

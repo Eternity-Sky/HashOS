@@ -1,6 +1,6 @@
-# HashOS T1.3 Debian 13 live ISO
+# HashOS T1.4 Debian 13 live ISO
 
-This directory contains the reproducible T1.3 live ISO pipeline. All ISO builds
+This directory contains the reproducible T1.4 live ISO pipeline. All ISO builds
 and QEMU boot tests run in GitHub Actions (`.github/workflows/iso.yml`); no
 build runs on the developer machine.
 
@@ -37,8 +37,8 @@ The in-guest `hashos-verify.service` writes these markers to the serial console:
 
 - `HASHOS_VERIFY_BEGIN`
 - `CHECK <name>=PASS|FAIL` for OS (trixie), systemd, D-Bus, NetworkManager, greetd,
-  network, placeholder cage/foot, WirePlumber, PipeWire, Wayland socket, Xwayland,
-  CJK font, fcitx5, live user and locale
+  network, HashWM (DRM backend), HashShell panel/background/CJK glyphs, WirePlumber,
+  PipeWire, Wayland socket, Xwayland, CJK font, fcitx5, live user and locale
 - `HASHOS_*` metrics (kernel, hostname, IP, NM state, Wayland display, session,
   package count, memory, uptime)
 - `HASHOS_VERIFY_RESULT=...` and `HASHOS_VERIFY_OK` or `HASHOS_VERIFY_FAIL`
@@ -47,12 +47,15 @@ The in-guest `hashos-verify.service` writes these markers to the serial console:
 `QEMU_BOOT_TIMEOUT` seconds (default `300`, i.e. 5 minutes). On failure it
 prints the serial log tail and diagnostic lines from `journalctl`.
 
-## Session placeholder
+## Default session
 
-The default greetd session runs `/usr/local/bin/hashos-placeholder-session` as
-user `hashos`. It starts `cage` with `foot` running `/usr/local/bin/hashos-placeholder-ui`.
-The UI text says clearly that this is a placeholder and that HashWM does not
-exist yet.
+The default greetd session runs `/usr/local/bin/hashos-session` as user
+`hashos`. It starts HashWM (`--backend auto`, DRM/KMS + libinput with a
+headless fallback only when no DRM device exists) and HashShell (panel,
+background, launcher) on the Wayland socket `wayland-hashos`, then opens a
+`hashos-test-client` welcome window. `cage` + `foot` remain only in the debug
+fallback `/usr/local/bin/hashos-debug-session` and are not used by the
+normal desktop session.
 
 ## Notes and limits
 

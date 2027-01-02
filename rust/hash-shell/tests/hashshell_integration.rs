@@ -2,6 +2,7 @@
 //! layer surfaces, status files, theme rendering and launcher interaction.
 
 use serde_json::Value;
+use std::fs::File;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
@@ -34,6 +35,14 @@ struct ChildGuard(Child);
 impl ChildGuard {
     fn spawn(mut cmd: Command, label: &str) -> Self {
         cmd.stdout(Stdio::null()).stderr(Stdio::piped());
+        let child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {label}: {e}"));
+        ChildGuard(child)
+    }
+
+    fn spawn_logged(mut cmd: Command, label: &str, log: &Path) -> Self {
+        let file =
+            File::create(log).unwrap_or_else(|e| panic!("create log {}: {e}", log.display()));
+        cmd.stdout(Stdio::null()).stderr(Stdio::from(file));
         let child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {label}: {e}"));
         ChildGuard(child)
     }
@@ -116,7 +125,19 @@ fn wait_json<F: Fn(&Value) -> bool>(path: &Path, timeout: Duration, pred: F) -> 
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    panic!("JSON condition not met in {}; last={last}", path.display());
+    let mut logs = String::new();
+    if let Some(dir) = path.parent() {
+        for name in ["wm.log", "shell.log"] {
+            let log_path = dir.join(name);
+            if let Ok(text) = std::fs::read_to_string(&log_path) {
+                logs.push_str(&format!("\n--- {name} ---\n{text}"));
+            }
+        }
+    }
+    panic!(
+        "JSON condition not met in {}; last={last}{logs}",
+        path.display()
+    );
 }
 
 struct Session {
@@ -151,7 +172,7 @@ impl Session {
         ])
         .env("XDG_RUNTIME_DIR", &dir)
         .env("HASH_LOG", "info");
-        let wm = ChildGuard::spawn(wm, "hash-wm");
+        let wm = ChildGuard::spawn_logged(wm, "hash-wm", &dir.join("wm.log"));
         wait_json(&wm_status, Duration::from_secs(10), |v| {
             v["backend"] == "headless"
         });
@@ -169,7 +190,7 @@ impl Session {
             .env("XDG_RUNTIME_DIR", &dir)
             .env("WAYLAND_DISPLAY", socket)
             .env("HASH_LOG", "info");
-        let shell = ChildGuard::spawn(shell, "hash-shell");
+        let shell = ChildGuard::spawn_logged(shell, "hash-shell", &dir.join("shell.log"));
         Self {
             dir,
             wm,
@@ -198,9 +219,16 @@ fn hashshell_panel_background_and_launcher() {
     assert_eq!(shell["dark"], false);
     assert_eq!(shell["layer"], "top");
     assert_eq!(shell["panel_size"], serde_json::json!([1024, 36]));
+    let cjk_font = shell["cjk_font"]
+        .as_str()
+        .expect("a UI font should load; install fonts-noto-cjk");
+    assert_eq!(
+        shell["cjk_glyph_ok"], true,
+        "CJK font must load with real glyph coverage (got font {cjk_font:?})"
+    );
     assert!(
-        shell["cjk_font"].as_str().is_some(),
-        "a UI font should load"
+        !cjk_font.contains("DejaVu") && !cjk_font.contains("Liberation"),
+        "Latin-only fallback must not be selected when a CJK font is installed: {cjk_font:?}"
     );
     assert!(shell["memory_percent"].is_u64());
     let clock = shell["clock"].as_str().unwrap();
@@ -331,7 +359,7 @@ fn hashshell_dark_theme_and_cjk_status() {
     });
     assert_eq!(shell["theme"], "hash-dark");
     assert_eq!(shell["dark"], true);
-    assert!(shell["cjk_glyph_ok"].is_boolean());
+    assert_eq!(shell["cjk_glyph_ok"], true, "CJK glyph coverage required");
     let entries = shell["launcher_entries"].as_array().unwrap();
     assert_eq!(entries.len(), 2);
 

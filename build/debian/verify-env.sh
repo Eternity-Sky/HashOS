@@ -53,11 +53,12 @@ BASE_PACKAGES=(
     systemd dbus dbus-daemon
     libwayland-dev wayland-protocols
     libxkbcommon-dev libinput-dev libdrm-dev libudev-dev
+    libseat-dev libpixman-1-dev
     libegl1-mesa-dev libgles2-mesa-dev libgbm-dev
     libpipewire-0.3-dev
     network-manager
     xwayland
-    fontconfig fonts-noto-cjk
+    fontconfig fonts-noto-cjk fonts-dejavu-core
     mesa-utils
 )
 
@@ -134,6 +135,9 @@ rustup show active-toolchain | tee "$LOG_DIR/rust-toolchain.txt"
     echo "== libdrm == "; pkg-config --modversion libdrm 2>&1 || true
     echo "== gbm == "; pkg-config --modversion gbm 2>&1 || true
     echo "== libinput == "; pkg-config --modversion libinput 2>&1 || true
+    echo "== libseat == "; pkg-config --modversion libseat 2>&1 || true
+    echo "== pixman == "; pkg-config --modversion pixman-1 2>&1 || true
+    echo "== cjk font (zh) == "; fc-match -f '%{file}\n' ':lang=zh-cn' 2>&1 || true
 } | tee "$LOG_DIR/system-deps.log"
 
 # Package manifest for traceability
@@ -152,8 +156,19 @@ log "cargo build/test in $REPO_ROOT/rust"
     export RUSTUP_HOME CARGO_HOME PATH RUSTUP_TOOLCHAIN
     echo "cargo from: $(command -v cargo)"
     cargo --version
-    cargo build --workspace --examples --locked 2>&1 | tee "$LOG_DIR/cargo-build.log"
+    cargo build --workspace --bins --locked 2>&1 | tee "$LOG_DIR/cargo-build.log"
     cargo test --workspace --locked 2>&1 | tee "$LOG_DIR/cargo-test.log"
+    cargo build --workspace --examples --locked 2>&1 | tee "$LOG_DIR/cargo-examples.log"
+    {
+        echo "== hash-wm =="; ldd target/debug/hash-wm
+        echo "== hash-shell =="; ldd target/debug/hash-shell
+        echo "== hashos-test-client =="; ldd target/debug/hashos-test-client
+    } > "$LOG_DIR/ldd.log"
+    if grep -q 'not found' "$LOG_DIR/ldd.log"; then
+        log "missing runtime shared libraries:"
+        grep 'not found' "$LOG_DIR/ldd.log" || true
+        exit 1
+    fi
 )
 
 log "hash-wm/hash-shell/hash-core/hash-theme compiled and tested on Debian 13 with rustc $RUST_TOOLCHAIN"

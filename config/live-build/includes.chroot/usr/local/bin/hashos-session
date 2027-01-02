@@ -51,6 +51,7 @@ done
 SOCKET_MS=$(( $(now_ms) - START_MS ))
 
 SHELL_PID=""
+TEST_PID=""
 if [ -S "$RUNTIME/$WAYLAND_DISPLAY" ]; then
     /usr/local/bin/hash-shell \
         --theme "$HASH_SHELL_THEME" \
@@ -69,6 +70,7 @@ if [ -S "$RUNTIME/$WAYLAND_DISPLAY" ]; then
         --app-id hashos-welcome \
         --width 640 --height 420 --color 2f6be4 \
         >> "$LOG_DIR/test-client.log" 2>&1 &
+    TEST_PID=$!
 fi
 
 # Wait for the shell panel up to 10s and record startup timings.
@@ -88,14 +90,30 @@ done
     echo "shell_panel_ms=$PANEL_MS"
 } > "$STARTUP_ENV" 2>/dev/null || true
 
+stop_child() {
+    pid="${1:-}"
+    [ -n "$pid" ] || return 0
+    kill "$pid" 2>/dev/null || true
+    i=0
+    while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 20 ]; do
+        i=$((i + 1))
+        sleep 0.1
+    done
+    kill -9 "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+}
+
 cleanup() {
     trap - TERM INT HUP EXIT
-    [ -n "${SHELL_PID:-}" ] && kill "$SHELL_PID" 2>/dev/null
-    kill "$WM_PID" 2>/dev/null
-    # Give HashWM a moment to exit cleanly and release DRM.
+    # HashShell exits on its own when HashWM goes away; stop it and the
+    # test client, then HashWM, and reap every child so no zombies remain.
+    [ -n "${SHELL_PID:-}" ] && kill "$SHELL_PID" 2>/dev/null || true
+    [ -n "${TEST_PID:-}" ] && kill "$TEST_PID" 2>/dev/null || true
+    kill "$WM_PID" 2>/dev/null || true
     sleep 0.3
-    [ -n "${SHELL_PID:-}" ] && kill -9 "$SHELL_PID" 2>/dev/null
-    kill -9 "$WM_PID" 2>/dev/null
+    stop_child "${SHELL_PID:-}"
+    stop_child "${TEST_PID:-}"
+    stop_child "$WM_PID"
     pkill -u "$(id -u)" -x hashos-test-client 2>/dev/null || true
     rm -f "$RUNTIME/$WAYLAND_DISPLAY" "$RUNTIME/$WAYLAND_DISPLAY.lock" "$CONTROL"
 }

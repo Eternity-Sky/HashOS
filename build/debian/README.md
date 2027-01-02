@@ -1,6 +1,6 @@
 # Debian 13 环境构建验证
 
-本目录提供可重复执行的 Debian 13 (Trixie) 基础环境验证流程。本轮目标是验证基础依赖、Rust 工具链与 `hash-theme` / `hash-core` 编译测试，不生成最终桌面 ISO。
+本目录提供可重复执行的 Debian 13 (Trixie) 基础环境验证流程。验证完整系统构建依赖（含 `libseat-dev`、`libpixman-1-dev`、`fonts-noto-cjk`、`fonts-dejavu-core`）、Rust 工具链、workspace 全部二进制编译与测试、中文字体检测和运行时动态库依赖。
 
 ## 文件
 
@@ -18,9 +18,10 @@ docker run --rm -v "$PWD":/src -w /src hashos-debian13 bash build/debian/verify-
 产物写入 `build-logs/`（不入库）：
 
 - `debian-env.log`、`apt-update.log`、`apt-install.log`
-- `system-deps.log`：rustc/cargo/systemd/dbus/wayland/xkbcommon/drm/gbm/input 版本
+- `system-deps.log`：rustc/cargo/systemd/dbus/wayland/xkbcommon/drm/gbm/input/libseat/pixman 版本与 CJK 字体匹配结果
 - `packages.tsv`：已安装包的名称、版本、架构清单
-- `cargo-build.log`、`cargo-test.log`
+- `cargo-build.log`、`cargo-test.log`、`cargo-examples.log`
+- `ldd.log`：`hash-wm` / `hash-shell` / `hashos-test-client` 的动态库依赖检查（缺库即失败）
 - 归档构建产物：`hash-theme`/`hash-core` 编译结果与 `baseline` 探针二进制
 
 ## 说明与限制

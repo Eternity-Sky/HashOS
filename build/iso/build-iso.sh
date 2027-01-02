@@ -95,6 +95,17 @@ if ! ( cd "$REPO_ROOT/rust" && cargo build --release --locked --bins -p hash-wm 
 fi
 RUST_SECONDS=$(( $(date +%s) - RUST_START ))
 log "rust build done in ${RUST_SECONDS}s"
+RUST_DEPS_LOG="$OUT_DIR/rust-ldd.log"
+{
+    echo "== hash-wm =="; ldd "$REPO_ROOT/rust/target/release/hash-wm"
+    echo "== hash-shell =="; ldd "$REPO_ROOT/rust/target/release/hash-shell"
+    echo "== hashos-test-client =="; ldd "$REPO_ROOT/rust/target/release/hashos-test-client"
+} > "$RUST_DEPS_LOG" 2>&1 || true
+if grep -q 'not found' "$RUST_DEPS_LOG"; then
+    log "missing runtime shared libraries in release binaries:"
+    grep 'not found' "$RUST_DEPS_LOG" || true
+    exit 1
+fi
 BIN_STAGE="$WORK/config/includes.chroot/usr/local/bin"
 mkdir -p "$BIN_STAGE"
 for b in hash-wm hash-shell hashos-test-client; do

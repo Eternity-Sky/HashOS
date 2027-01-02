@@ -27,7 +27,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             pkg-config build-essential \
             libwayland-dev libxkbcommon-dev libinput-dev libudev-dev \
-            libdrm-dev libseat-dev libpixman-1-dev libgbm-dev
+            libdrm-dev libseat-dev libpixman-1-dev libgbm-dev \
+            fontconfig fonts-noto-cjk fonts-dejavu-core
 
       - name: Cache cargo registry and target
         uses: Swatinem/rust-cache@v2

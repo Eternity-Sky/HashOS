@@ -1171,6 +1171,13 @@ impl WlrLayerShellHandler for HashWm {
                 map.unmap_layer(&layer);
             }
         }
+        // Do not leave keyboard focus on a layer surface that no longer exists
+        // (for example the launcher overlay closed by a click). Return focus to
+        // the focused WM window so keys keep working after the overlay closes.
+        let keyboard_focus = self.seat.get_keyboard().and_then(|k| k.current_focus());
+        if keyboard_focus.as_ref() == Some(&target) {
+            self.apply_focus(0.into());
+        }
         self.write_status();
         self.mark_dirty();
     }
