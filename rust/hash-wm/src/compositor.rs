@@ -652,12 +652,9 @@ impl HashWm {
         if state == ButtonState::Pressed
             && !pointer.as_ref().map(|p| p.is_grabbed()).unwrap_or(false)
         {
-            eprintln!(
-                "BTN loc={:?} layer_under_some={} elem_under={}",
-                location,
-                self.layer_surface_at(location).is_some(),
-                self.space.element_under(location).is_some()
-            );
+            let _eu = self.space.element_under(location);
+            let _wid = _eu.as_ref().and_then(|(w, _)| self.window_ids.get(w).copied());
+            eprintln!("BTN loc={:?} layer_under_some={} elem_under={} window_id={:?} focus_before={:?}", location, self.layer_surface_at(location).is_some(), _eu.is_some(), _wid, self.wm.focused());
             let layer_under = self.layer_surface_at(location).and_then(|(surface, _)| {
                 let map = layer_map_for_output(&self.output);
                 map.layer_for_surface(&surface, WindowSurfaceType::TOPLEVEL)
@@ -680,9 +677,13 @@ impl HashWm {
                         .map(|(w, l)| (w.clone(), l))
                     {
                         if let Some(id) = self.window_ids.get(&window).copied() {
-                            if self.wm.focus_window(id) {
+                            let fw = self.wm.focus_window(id);
+                            eprintln!("   focus_window({}) = {} focus_after={:?}", id, fw, self.wm.focused());
+                            if fw {
                                 self.apply_focus(serial);
                             }
+                        } else {
+                            eprintln!("   no window_id for element_under");
                         }
                     } else if let Some(keyboard) = self.seat.get_keyboard() {
                         keyboard.set_focus(self, None::<WlSurface>, serial);
