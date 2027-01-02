@@ -33,12 +33,6 @@ fn binary(name: &str) -> PathBuf {
 struct ChildGuard(Child);
 
 impl ChildGuard {
-    fn spawn(mut cmd: Command, label: &str) -> Self {
-        cmd.stdout(Stdio::null()).stderr(Stdio::piped());
-        let child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {label}: {e}"));
-        ChildGuard(child)
-    }
-
     fn spawn_logged(mut cmd: Command, label: &str, log: &Path) -> Self {
         let file =
             File::create(log).unwrap_or_else(|e| panic!("create log {}: {e}", log.display()));
@@ -283,10 +277,11 @@ fn hashshell_panel_background_and_launcher() {
     wait_file(&shot, Duration::from_secs(5));
     let (w, h, rgb) = parse_ppm(&shot);
     assert_eq!((w, h), (1024, 640));
+    // Sample away from the centered clock text and the launcher button.
     assert_eq!(
-        pixel(&rgb, w, 512, 18),
+        pixel(&rgb, w, 256, 18),
         [0xff, 0xff, 0xff],
-        "panel center uses light surface color"
+        "panel background uses light surface color"
     );
     assert_eq!(
         pixel(&rgb, w, 512, 320),
@@ -375,10 +370,11 @@ fn hashshell_dark_theme_and_cjk_status() {
     send_control(&s.control, &format!("screenshot {}", shot.display()));
     wait_file(&shot, Duration::from_secs(5));
     let (w, _, rgb) = parse_ppm(&shot);
+    // Sample away from the centered clock text and the launcher button.
     assert_eq!(
-        pixel(&rgb, w, 512, 18),
+        pixel(&rgb, w, 256, 18),
         [30, 33, 40],
-        "panel center uses dark surface color"
+        "panel background uses dark surface color"
     );
 
     // Shell process is still running.

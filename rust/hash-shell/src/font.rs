@@ -81,7 +81,7 @@ fn parse_font(bytes: &[u8], path: &str) -> Result<(Font, u32), String> {
             collection_index: index,
             ..FontSettings::default()
         };
-        match Font::from_bytes(bytes.to_vec(), settings) {
+        match Font::from_bytes(bytes, settings) {
             Ok(font) => {
                 let score = cjk_score(&font);
                 if score == CJK_TEST_CHARS.len() {
