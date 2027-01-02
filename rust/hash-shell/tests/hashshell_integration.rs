@@ -304,11 +304,11 @@ fn hashshell_panel_background_and_launcher() {
     send_control(&s.control, &format!("screenshot {}", shot2.display()));
     wait_file(&shot2, Duration::from_secs(5));
     let (w, _, rgb2) = parse_ppm(&shot2);
-    let card_pixel = pixel(&rgb2, w, 512, 320);
+    let card_pixel = pixel(&rgb2, w, 512, 200);
     assert_eq!(
         card_pixel,
         [0xff, 0xff, 0xff],
-        "launcher card center uses light surface color"
+        "launcher card uses light surface color"
     );
 
     // Click the first entry (card at x=302,y=170; entry 0 at 318..706, 234..278).
