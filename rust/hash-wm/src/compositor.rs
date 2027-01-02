@@ -378,6 +378,13 @@ impl HashWm {
                     }
                 };
                 let geo = map.layer_geometry(layer).unwrap_or_else(Rectangle::zero);
+                eprintln!(
+                    "SNAPSHOT LAYER: namespace={} geo={}x{} bbox={:?}",
+                    layer.namespace(),
+                    geo.size.w,
+                    geo.size.h,
+                    layer.bbox()
+                );
                 layer_info.push(LayerStatus {
                     namespace: layer.namespace().to_string(),
                     layer: name.to_string(),
