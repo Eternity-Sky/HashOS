@@ -33,7 +33,7 @@ struct ChildGuard(Child);
 
 impl ChildGuard {
     fn spawn(mut cmd: Command, label: &str) -> Self {
-        cmd.stdout(Stdio::null()).stderr(Stdio::piped());
+        cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
         let child = cmd.spawn().unwrap_or_else(|e| panic!("spawn {label}: {e}"));
         ChildGuard(child)
     }
@@ -454,7 +454,13 @@ fn layer_shell_layers_anchors_exclusive_zone_and_rendering() {
     wait_file_contains(&ov_log, "configured", Duration::from_secs(10));
 
     let s = wait_status(&h.status, Duration::from_secs(10), |s| {
-        s.layer_background == 1 && s.layer_top == 1 && s.layer_overlay == 1 && s.layers == 3
+        s.layer_background == 1
+            && s.layer_top == 1
+            && s.layer_overlay == 1
+            && s.layers == 3
+            && s.layer_info
+                .iter()
+                .any(|l| l.namespace == "test-background" && l.width > 0 && l.height > 0)
     });
     assert_eq!(s.layer_bottom, 0);
     let find = |ns: &str| s.layer_info.iter().find(|l| l.namespace == ns).unwrap();
@@ -515,7 +521,11 @@ fn layer_shell_destroy_updates_status() {
     );
     wait_file_contains(&ov_log, "configured", Duration::from_secs(10));
     wait_status(&h.status, Duration::from_secs(10), |s| {
-        s.layer_background == 1 && s.layer_overlay == 1
+        s.layer_background == 1
+            && s.layer_overlay == 1
+            && s.layer_info
+                .iter()
+                .any(|l| l.namespace == "bg-only" && l.width > 0)
     });
 
     // Kill the overlay client and sync: overlay layer must disappear.
